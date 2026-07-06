@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ForceLab — 矯正バイオメカニクス学習</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#F2F2F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ForceLab">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<style>
+:root{
+  --blue:#007AFF; --green:#34C759; --red:#FF3B30; --orange:#FF9500; --gray:#8E8E93;
+  --bg:#F2F2F7; --cell:#FFFFFF; --ink:#000000; --sub:#3C3C43;
+  --sep:rgba(60,60,67,0.29); --sub2:rgba(60,60,67,0.6);
+  --nav-blur:saturate(180%) blur(20px);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--font);background:#0c0c0e;
+  display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;
+  color:var(--ink);letter-spacing:-0.4px;
+  background:radial-gradient(circle at 50% 20%,#26262b,#0c0c0e 70%);
+}
+.wrap{text-align:center}
+.hint{color:#8b8b93;font-size:13px;margin-top:14px;max-width:393px;line-height:1.6}
+
+/* ===== device ===== */
+.phone{
+  width:393px;height:852px;border-radius:55px;background:#000;position:relative;
+  box-shadow:0 0 0 12px #1c1c1e,0 0 0 13px #2c2c2e,0 40px 90px rgba(0,0,0,.6);
+  overflow:hidden;
+}
+.screen{position:absolute;inset:0;border-radius:55px;overflow:hidden;background:var(--bg)}
+
+/* status bar */
+.statusbar{position:absolute;top:0;left:0;right:0;height:54px;z-index:60;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 8px;pointer-events:none}
+.sb-time{font-size:16px;font-weight:600;letter-spacing:0;color:var(--ink)}
+.sb-right{display:flex;align-items:center;gap:6px}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:125px;height:37px;background:#000;border-radius:20px;z-index:61}
+
+/* home indicator */
+.home-ind{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);width:139px;height:5px;border-radius:3px;background:#000;opacity:.85;z-index:62;pointer-events:none}
+
+/* ===== nav bar ===== */
+.navbar{position:absolute;top:0;left:0;right:0;height:54px;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;
+  background:rgba(242,242,247,0);backdrop-filter:none;-webkit-backdrop-filter:none;transition:background .25s}
+.navbar.scrolled{background:rgba(242,242,247,.82);backdrop-filter:var(--nav-blur);-webkit-backdrop-filter:var(--nav-blur);border-bottom:.5px solid var(--sep)}
+.nav-compact{font-size:17px;font-weight:600;opacity:0;transition:opacity .2s;letter-spacing:-0.4px}
+.navbar.scrolled .nav-compact{opacity:1}
+.nav-left,.nav-right{position:absolute;bottom:6px;font-size:17px;color:var(--blue);display:flex;align-items:center;height:34px}
+.nav-left{left:8px}.nav-right{right:16px}
+.nav-left button,.nav-right button{background:none;border:none;color:var(--blue);font-size:17px;font-family:var(--font);display:flex;align-items:center;cursor:pointer;letter-spacing:-0.4px}
+.nav-left button:active,.nav-right button:active{opacity:.4}
+
+/* scroll area */
+.scroll{position:absolute;top:0;left:0;right:0;bottom:83px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-top:54px}
+.scroll::-webkit-scrollbar{display:none}
+.large-title{font-size:34px;font-weight:700;letter-spacing:-0.8px;padding:6px 20px 8px}
+.large-sub{font-size:15px;color:var(--sub2);padding:0 20px 8px;margin-top:-4px}
+
+/* ===== tab bar ===== */
+.tabbar{position:absolute;bottom:0;left:0;right:0;height:83px;z-index:50;display:flex;padding-bottom:20px;
+  background:rgba(249,249,249,.82);backdrop-filter:var(--nav-blur);-webkit-backdrop-filter:var(--nav-blur);border-top:.5px solid var(--sep)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:none;color:var(--gray);font-family:var(--font);cursor:pointer;padding-top:8px}
+.tab .tl{font-size:10px;font-weight:500;letter-spacing:0}
+.tab.on{color:var(--blue)}
+.tab:active{opacity:.5}
+.tab svg{width:26px;height:26px}
+
+/* ===== list (inset grouped) ===== */
+.section-hd{font-size:13px;color:var(--sub2);text-transform:none;padding:16px 32px 6px;font-weight:400}
+.list{margin:0 16px;background:var(--cell);border-radius:10px;overflow:hidden}
+.cell{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:44px;position:relative;cursor:pointer;background:var(--cell)}
+.cell:active{background:#e5e5ea}
+.cell+.cell::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.cell .c-icon{width:29px;height:29px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.cell .c-body{flex:1;min-width:0}
+.cell .c-title{font-size:17px;letter-spacing:-0.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .c-sub{font-size:13px;color:var(--sub2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .c-right{display:flex;align-items:center;gap:7px;color:var(--sub2);font-size:15px}
+.chev{color:#c7c7cc;flex-shrink:0}
+.footnote{font-size:13px;color:var(--sub2);padding:7px 32px 0;line-height:1.5}
+
+/* ===== buttons ===== */
+.btn{font-family:var(--font);font-size:17px;font-weight:600;border:none;border-radius:12px;padding:14px;width:100%;cursor:pointer;letter-spacing:-0.4px}
+.btn:active{opacity:.4}
+.btn-filled{background:var(--blue);color:#fff}
+.btn-green{background:var(--green);color:#fff}
+.btn-tinted{background:rgba(0,122,255,.12);color:var(--blue)}
+.btn-plain{background:none;color:var(--blue)}
+.btn-gray{background:#e5e5ea;color:var(--ink)}
+
+/* cards */
+.card{background:var(--cell);border-radius:16px;margin:12px 16px;padding:18px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:20px}
+
+/* ===== home ===== */
+.hero-card{margin:4px 16px 12px;border-radius:20px;padding:20px;color:#fff;
+  background:linear-gradient(135deg,#0a84ff,#0060df);position:relative;overflow:hidden}
+.hero-card .lvl{font-size:13px;opacity:.9;font-weight:600}
+.hero-card .pts{font-size:40px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:2px 0}
+.hero-card .rank{font-size:15px;opacity:.95;font-weight:600}
+.hero-bar{height:8px;border-radius:5px;background:rgba(255,255,255,.28);margin:12px 0 6px;overflow:hidden}
+.hero-bar i{display:block;height:100%;background:#fff;border-radius:5px;transition:width .5s}
+.hero-next{font-size:12px;opacity:.9}
+.hero-deco{position:absolute;right:-20px;top:-20px;opacity:.16}
+
+.stat-row{display:flex;gap:12px;margin:0 16px 4px}
+.stat{flex:1;background:var(--cell);border-radius:16px;padding:14px}
+.stat .sv{font-size:26px;font-weight:800;letter-spacing:-0.5px;display:flex;align-items:baseline;gap:3px}
+.stat .sl{font-size:12px;color:var(--sub2);margin-top:2px}
+
+.daily-tag{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.q-text{font-size:16px;font-weight:600;line-height:1.45;margin:2px 0 14px;letter-spacing:-0.4px}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--sep);border-radius:12px;padding:13px 14px;margin-bottom:9px;font-family:var(--font);font-size:15px;letter-spacing:-0.4px;cursor:pointer;transition:.15s;color:var(--ink)}
+.opt:active{background:#f2f2f7}
+.opt .ok-k{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--gray);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--gray);flex-shrink:0}
+.opt.correct{border-color:var(--green);background:rgba(52,199,89,.09)}
+.opt.correct .ok-k{border-color:var(--green);background:var(--green);color:#fff}
+.opt.wrong{border-color:var(--red);background:rgba(255,59,48,.08)}
+.opt.wrong .ok-k{border-color:var(--red);background:var(--red);color:#fff}
+.opt.dim{opacity:.5}
+.opt[disabled]{cursor:default}
+.explain{border-radius:12px;padding:13px 14px;font-size:14px;line-height:1.6;margin-top:2px}
+.explain.ok{background:rgba(52,199,89,.1);color:#1c7a3e}
+.explain.no{background:rgba(255,59,48,.09);color:#b3271e}
+.explain b{display:block;margin-bottom:3px}
+
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:44px 30px}
+.empty .ec{width:74px;height:74px;border-radius:22px;background:rgba(0,122,255,.1);display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.empty h3{font-size:19px;margin:0 0 6px}
+.empty p{font-size:14px;color:var(--sub2);margin:0 0 18px;line-height:1.6}
+
+/* progress ring */
+.ring-wrap{display:flex;align-items:center;gap:16px}
+.ring-txt b{font-size:17px}.ring-txt span{font-size:13px;color:var(--sub2);display:block;margin-top:2px}
+
+/* ===== search ===== */
+.searchbar{margin:2px 16px 8px;background:rgba(118,118,128,.12);border-radius:10px;display:flex;align-items:center;gap:6px;padding:8px 10px}
+.searchbar input{border:none;background:none;flex:1;font-size:17px;font-family:var(--font);outline:none;letter-spacing:-0.4px}
+.searchbar input::placeholder{color:var(--gray)}
+
+/* segmented */
+.seg{display:flex;background:rgba(118,118,128,.12);border-radius:9px;padding:2px;margin:8px 16px 14px}
+.seg button{flex:1;border:none;background:none;font-family:var(--font);font-size:13px;font-weight:600;padding:7px;border-radius:7px;cursor:pointer;color:var(--ink);letter-spacing:-0.2px}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* prose */
+.prose{padding:0 20px}
+.prose p{font-size:16px;line-height:1.65;color:#1c1c1e;margin:0 0 14px;letter-spacing:-0.3px}
+
+/* ===== push overlay ===== */
+.push{position:absolute;inset:0;background:var(--bg);z-index:45;transform:translateX(100%);transition:transform .35s cubic-bezier(0.25,0.1,0.25,1);border-radius:55px;overflow:hidden}
+.push.open{transform:translateX(0)}
+.push .scroll{bottom:0}
+
+/* ===== sheet ===== */
+.sheet-layer{position:absolute;inset:0;z-index:70;visibility:hidden}
+.sheet-dim{position:absolute;inset:0;background:rgba(0,0,0,0);transition:background .35s}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;background:var(--bg);border-radius:14px 14px 0 0;transform:translateY(100%);transition:transform .38s cubic-bezier(0.25,0.1,0.25,1);display:flex;flex-direction:column}
+.sheet-layer.open{visibility:visible}
+.sheet-layer.open .sheet-dim{background:rgba(0,0,0,.4)}
+.sheet-layer.open .sheet{transform:translateY(0)}
+.grabber{width:36px;height:5px;border-radius:3px;background:#c7c7cc;margin:8px auto 4px;flex-shrink:0}
+.sheet-hd{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 10px;border-bottom:.5px solid var(--sep)}
+.sheet-hd b{font-size:17px;font-weight:600}
+.sheet-body{overflow-y:auto;padding:16px 4px 30px}
+.sheet-close{background:none;border:none;color:var(--blue);font-size:17px;font-weight:600;font-family:var(--font);cursor:pointer}
+
+/* diagram */
+.fig{background:#fff;border-radius:14px;margin:6px 16px 14px;padding:14px}
+.fig svg{width:100%;height:auto;display:block;max-height:220px}
+.fig cap{display:block;font-size:12px;color:var(--sub2);line-height:1.6;margin-top:10px;padding-top:10px;border-top:.5px solid var(--sep)}
+
+/* ===== alert / action sheet ===== */
+.modal-layer{position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;visibility:hidden;opacity:0;transition:opacity .2s}
+.modal-layer.action{align-items:flex-end}
+.modal-layer.open{visibility:visible;opacity:1}
+.modal-dim{position:absolute;inset:0;background:rgba(0,0,0,.28)}
+.alert{position:relative;width:270px;background:rgba(250,250,250,.94);backdrop-filter:blur(20px);border-radius:14px;overflow:hidden;text-align:center;transform:scale(1.1);transition:transform .2s}
+.modal-layer.open .alert{transform:scale(1)}
+.alert-body{padding:18px 16px 14px}
+.alert-body h4{font-size:17px;font-weight:600;margin:0 0 4px}
+.alert-body p{font-size:13px;color:var(--sub);margin:0;line-height:1.5}
+.alert-btns{display:flex;border-top:.5px solid var(--sep)}
+.alert-btns button{flex:1;border:none;background:none;padding:12px;font-size:17px;font-family:var(--font);color:var(--blue);cursor:pointer}
+.alert-btns button:active{background:rgba(0,0,0,.05)}
+.alert-btns button+button{border-left:.5px solid var(--sep)}
+.alert-btns .destructive{color:var(--red)}
+.alert-btns .bold{font-weight:600}
+
+.actionsheet{position:relative;width:calc(100% - 16px);margin:8px;transform:translateY(20px);transition:transform .3s}
+.modal-layer.open .actionsheet{transform:translateY(0)}
+.as-group{background:rgba(250,250,250,.92);backdrop-filter:blur(20px);border-radius:14px;overflow:hidden;margin-bottom:8px}
+.as-title{padding:14px;font-size:13px;color:var(--sub);text-align:center;border-bottom:.5px solid var(--sep)}
+.as-btn{width:100%;border:none;background:none;padding:17px;font-size:20px;font-family:var(--font);color:var(--blue);cursor:pointer}
+.as-btn:active{background:rgba(0,0,0,.05)}
+.as-btn+.as-btn{border-top:.5px solid var(--sep)}
+.as-btn.destructive{color:var(--red)}
+.as-cancel{width:100%;border:none;background:rgba(255,255,255,.94);backdrop-filter:blur(20px);border-radius:14px;padding:17px;font-size:20px;font-weight:600;font-family:var(--font);color:var(--blue);cursor:pointer}
+
+/* toast */
+.toast{position:absolute;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);background:rgba(0,0,0,.82);color:#fff;font-size:14px;font-weight:600;padding:11px 18px;border-radius:22px;opacity:0;transition:.3s;z-index:90;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast b{color:#ffd426}
+
+/* switch */
+.sw{width:51px;height:31px;border-radius:16px;background:#e9e9ea;position:relative;transition:background .25s;flex-shrink:0;cursor:pointer}
+.sw.on{background:var(--green)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .25s}
+.sw.on::after{transform:translateX(20px)}
+
+/* leaderboard */
+.lb-rank{width:30px;text-align:center;font-size:16px;font-weight:600;color:var(--sub2)}
+.lb-rank .med{font-size:22px}
+.avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;flex-shrink:0}
+.me-cell{background:rgba(0,122,255,.07)}
+
+/* onboarding */
+.onboard{position:absolute;inset:0;z-index:75;background:linear-gradient(160deg,#e9f1ff,#f2f2f7 55%);display:flex;flex-direction:column;padding:0 28px;padding-top:120px}
+.onboard .logo{width:84px;height:84px;border-radius:24px;background:linear-gradient(135deg,#0a84ff,#0060df);display:flex;align-items:center;justify-content:center;margin-bottom:24px;box-shadow:0 12px 30px rgba(0,122,255,.35)}
+.onboard h1{font-size:32px;font-weight:800;letter-spacing:-1px;margin:0 0 8px}
+.onboard .accent{color:var(--blue)}
+.onboard p{font-size:16px;color:var(--sub);line-height:1.6;margin:0 0 30px}
+.nick-field{background:#fff;border-radius:12px;padding:15px 16px;font-size:17px;font-family:var(--font);border:none;outline:none;width:100%;margin-bottom:14px;letter-spacing:-0.4px}
+.onboard .fine{font-size:12px;color:var(--sub2);line-height:1.6;margin-top:18px}
+.onboard.hide{display:none}
+
+.badges{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.badge{background:var(--cell);border-radius:12px;padding:12px 8px;text-align:center;opacity:.45}
+.badge.got{opacity:1}
+.badge .bi{font-size:22px}
+.badge .bn{font-size:11px;font-weight:600;margin-top:3px;line-height:1.3}
+
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="phone">
+  <div class="screen">
+    <!-- status bar -->
+    <div class="island"></div>
+    <div class="statusbar">
+      <div class="sb-time">9:41</div>
+      <div class="sb-right">
+        <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="5" width="3" height="7" rx="1"/><rect x="9" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+        <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.4c2.3 0 4.4.9 6 2.4l1.3-1.4C13.9 1.6 11.3.5 8.5.5S3.1 1.6 1.2 3.4l1.3 1.4c1.6-1.5 3.7-2.4 6-2.4z" opacity=".9"/><path d="M8.5 6c1.2 0 2.3.5 3.1 1.3l1.3-1.4C11.8 4.7 10.2 4 8.5 4S5.2 4.7 4.1 5.9l1.3 1.4C6.2 6.5 7.3 6 8.5 6z" opacity=".9"/><circle cx="8.5" cy="10" r="1.6"/></svg>
+        <svg width="27" height="13" viewBox="0 0 27 13"><rect x="1" y="1" width="21" height="11" rx="3" fill="none" stroke="#000" stroke-opacity=".4"/><rect x="2.5" y="2.5" width="18" height="8" rx="1.8"/><rect x="23.5" y="4" width="1.8" height="5" rx=".9" fill-opacity=".5"/></svg>
+      </div>
+    </div>
+
+    <!-- nav bar (shared) -->
+    <div class="navbar" id="navbar">
+      <div class="nav-left" id="navLeft"></div>
+      <div class="nav-compact" id="navCompact"></div>
+      <div class="nav-right" id="navRight"></div>
+    </div>
+
+    <!-- tab screen -->
+    <div id="tabscreen"></div>
+
+    <!-- tab bar -->
+    <div class="tabbar" id="tabbar"></div>
+
+    <!-- push overlay -->
+    <div class="push" id="push"><div class="scroll" id="pushScroll"></div></div>
+
+    <!-- sheet -->
+    <div class="sheet-layer" id="sheetLayer">
+      <div class="sheet-dim" data-close-sheet></div>
+      <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-hd"><b id="sheetTitle"></b><button class="sheet-close" data-close-sheet>完了</button></div>
+        <div class="sheet-body" id="sheetBody"></div>
+      </div>
+    </div>
+
+    <!-- modal (alert/action) -->
+    <div class="modal-layer" id="modalLayer"><div class="modal-dim" id="modalDim"></div><div id="modalContent"></div></div>
+
+    <!-- toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- onboarding -->
+    <div class="onboard" id="onboard">
+      <div class="logo">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none"><line x1="3" y1="12" x2="19" y2="12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M14 6 L21 12 L14 18" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h1>装置ではなく、<br><span class="accent">力</span>を設計する。</h1>
+      <p>ニックネームを登録して学習を始めましょう。章の履修・演習・今日の一問でポイントが貯まり、仲間とランキングで競えます。</p>
+      <input class="nick-field" id="nickField" maxlength="12" placeholder="ニックネーム（12文字まで）">
+      <button class="btn btn-filled" id="startBtn">はじめる</button>
+      <p class="fine">※ このプロトタイプは端末内メモリで動作します（データは保存されません）。同じ画面で複数プレイヤーを切り替えて競う想定です。</p>
+    </div>
+
+    <div class="home-ind"></div>
+  </div>
+</div>
+<div class="hint">iPhone フレーム内をタップ／スクロールで操作できます。ニックネームを入れて「はじめる」→ 下部タブで画面移動、章を開いて演習、今日の一問やランキングもすべて動きます。</div>
+</div>
+
+<script>
+"use strict";
+
+/* ============ SF Symbols風アイコン ============ */
+function icon(name,size){
+  size=size||26;
+  var p={
+    house:'<path d="M3 11.5 12 4l9 7.5" fill="none"/><path d="M5 10v9h5v-6h4v6h5v-9"/>',
+    book:'<path d="M4 5.5C4 4.7 4.7 4 5.5 4H12v15H5.5C4.7 19 4 18.3 4 17.5zM20 5.5C20 4.7 19.3 4 18.5 4H12v15h6.5c.8 0 1.5-.7 1.5-1.5z" fill="none"/>',
+    atom:'<circle cx="12" cy="12" r="2.2"/><ellipse cx="12" cy="12" rx="10" ry="4.3" fill="none" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.3" fill="none" transform="rotate(-60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.3" fill="none"/>',
+    trophy:'<path d="M7 4h10v3a5 5 0 0 1-10 0z" fill="none"/><path d="M7 5H4v1a3 3 0 0 0 3 3M17 5h3v1a3 3 0 0 1-3 3M12 12v4M8 20h8M9 20l.5-4h5l.5 4" fill="none"/>',
+    person:'<circle cx="12" cy="8" r="3.6" fill="none"/><path d="M5 20c0-3.6 3-6 7-6s7 2.4 7 6" fill="none"/>',
+    check:'<path d="M5 12.5 10 17 19 7" fill="none" stroke-width="2.4"/>',
+    flame:'<path d="M12 3c1 3-1.5 4-1.5 6.5A2 2 0 0 0 12 12a2 2 0 0 0 1.8-3C15 7 14 5 15 6.5 17 9 17.5 12 15 15c-1.5 2-6 2.5-8.5-.5C4 11.5 8 8 8 5c1 1 1.5 2 2 3 .5-2 1-3.5 2-5z"/>',
+    star:'<path d="M12 3l2.5 5.5 6 .6-4.5 4 1.3 5.9L12 21l-5.3 3 1.3-5.9-4.5-4 6-.6z"/>',
+    search:'<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke-width="2"/><line x1="15.5" y1="15.5" x2="21" y2="21" stroke-width="2"/>',
+    bolt:'<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
+    target:'<circle cx="12" cy="12" r="9" fill="none"/><circle cx="12" cy="12" r="5" fill="none"/><circle cx="12" cy="12" r="1.5"/>',
+    chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke-width="2"/>'
+  }[name]||'';
+  var stroke=(name==='check'||name==='search'||name==='chart')?'currentColor':'none';
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="currentColor" stroke="'+stroke+'" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
+}
+function chev(){return '<svg class="chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7 7.5 1.5 13.5" stroke="#c7c7cc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
+
+/* ============ データ（全21章・詳細解説・図割当） ============ */
+var PARTS=[{"id":1,"jp":"第I部　基礎と単一力の装置","en":"The Basics & Single-Force Appliances","color":"#FF3B30","ch":[1,2,3,4,5,6,7,8]},{"id":2,"jp":"第II部　歯の移動のバイオメカニクス","en":"Biomechanics of Tooth Movement","color":"#007AFF","ch":[9,10,11,12]},{"id":3,"jp":"第III部　応用的な装置治療","en":"Advanced Appliance Therapy","color":"#AF52DE","ch":[13,14,15,16,17,18]},{"id":4,"jp":"第IV部　材料力学の応用","en":"Advanced Mechanics of Materials","color":"#FF9500","ch":[19,20,21]}];
+var CH=[{"n":1,"part":1,"jp":"なぜバイオメカニクスが必要か","en":"Why We Need Biomechanics","color":"#FF3B30","ov":["矯正治療で歯を動かし、骨をリモデリングさせ、成長をコントロールしているのは“装置”そのものではなく、装置が生み出す「力系（force system）」です。ブラケット・ワイヤー・エラスティック・スクリューは、目的の力系をつくるための道具立てにすぎません。同じ動きは、原理的には異なる装置でも実現できます。","力系は4つの量で完全に記述できます。すなわち力の大きさ、方向、作用点（結果としてのM/F比）、そして持続性です。著者はこれを医師の“処方（dosage）”になぞらえます。薬の効果が用量・投与経路・持続時間で決まるのと同じで、装置が効くかどうかは、まずこの力系の設計が正しいかどうかにかかっています。","この視点に立つと、臨床で起こる多くの“予期せぬ変化”＝副作用は、生物学的なばらつきの前に、まず力系の逸脱として説明・修正できることが分かります。開咬になった、前歯が倒れた、固定が負けた——これらの大半は、かけた力とつり合いで返る力を紙の上で追えば原因が見えてきます。","バイオメカニクスを理解する実利は大きいです。副作用の原因を特定して直せる、装置を乗り換えても（唇側→舌側など）原理を転用できる、誇大な宣伝文句を力学の観点で批判的に評価できる、そして研究で変数を制御できる。要するに、装置に振り回される側から、力を設計する側へ回れます。"],"clinical":["『この歯を、どの回転中心で、どちらへ動かしたいか』を言語化してから装置を選ぶ。装置ありきで考えない。","予期せぬ開咬・傾斜が出たら“体質”で片付けず、まず力とつり合いを図に描いて原因を探す。","『frictionless』『生理的』などの宣伝語は、力系の観点で中身を確かめる。"],"fig":["vector"],"quiz":[{"q":"本書が主張する『矯正治療の科学的基盤』として最も適切なものはどれか。","ch":["経験と職人的技術の蓄積","特定メーカーの装置システム","物理学（ニュートン力学）を生体に応用したもの","審美的デザインの原則","統計学的なエビデンスのみ"],"a":2,"ex":"矯正は物理学・ニュートン力学を生体系に応用したもの、というのが本書の出発点。装置は手段にすぎない。"},{"q":"著者が『矯正の処方（dosage）』に含めていない量はどれか。","ch":["力の大きさ","力の方向","作用点（M/F比）","力の持続性","ブラケットの色"],"a":4,"ex":"処方＝大きさ・方向・作用点・持続性。装置の見た目は力系の本質ではない。"},{"q":"『装置が効くための最低条件』として本書が挙げるものは。","ch":["高価な材料であること","力系が正しいこと","有名な術者が使うこと","治療期間が長いこと","ワイヤーが太いこと"],"a":1,"ex":"装置の種類に依らず、まず力系が正しいことが効果の前提。"},{"q":"唇側から舌側矯正へ乗り換えた術者が“同じワイヤー形態で同じ動きにならない”と困った。本書の立場は。","ch":["舌側は物理法則が異なる","等価な力系を計算すれば単純に転用できる","経験を積むしかない","舌側では力系は無視してよい","装置メーカーに依存する"],"a":1,"ex":"位置が変わっても等価な力系を求めれば原理は転用可能。独自の“矯正物理”は存在しない。"},{"q":"予期せぬ治療変化への本書の基本姿勢はどれか。","ch":["ほぼ全て生物学的ばらつきである","多くは力系の逸脱で説明・修正できる","装置メーカーを替えるべき","経過観察のみでよい","術者の技量とは無関係"],"a":1,"ex":"臨床問題の多くは健全なバイオメカニクス原理からの逸脱として説明でき、修正もできる。"}]},{"n":2,"part":1,"jp":"共点力系（1点に集まる力）","en":"Concurrent Force Systems","color":"#FF3B30","ov":["複数の力の作用線が空間の1点で交わる系を「共点力系（concurrent force system）」と呼びます。この場合はモーメント（回転）を考える必要がなく、力ベクトルの足し算だけで合力（resultant）が求まります。矯正力学の一番やさしい入り口です。","力はベクトルなので、平行四辺形の法則（2力を辺とする平行四辺形の対角線が合力）や三角形法で合成できます。逆に、1本の力は都合のよい方向へ「分解（resolution）」できます。臨床で最も使うのは、斜めの力を水平成分（F·cosθ）と垂直成分（F·sinθ）に分ける操作です。","たとえば45°方向の100gの牽引は、水平約71g＋垂直約71gに分けられます。牽引角度が浅ければ前後方向（矯正したい方向）の成分が大きく、急であれば挺出（垂直）成分が大きくなります。この読み替えができるだけで、エラスティックや牽引フックの副作用を事前に見積もれます。","共点力系の“つり合い”は、力ベクトルを継ぎ足したときに始点と終点が一致し、閉じた多角形になることと同義です。ここが腑に落ちると、次章の『1点に集まらない力＝モーメントが登場する系』へ自然に進めます。"],"clinical":["斜めのエラスティック／牽引の力は必ず水平・垂直成分に分け、望まぬ挺出・圧下を見積もる。","複数のゴムが1点（フック）に集まる設計は共点力系。合力の向きが治療目標と一致するか作図で確認。","浅い角度＝前後成分が大、急な角度＝垂直成分が大。目的に合わせて牽引角度を選ぶ。"],"fig":["vector"],"quiz":[{"q":"共点力系（concurrent force system）の定義として正しいものは。","ch":["全ての力が平行","全ての力の作用線が1点で交わる","力とモーメントが等しい","合力が必ずゼロ","力が2つだけの系"],"a":1,"ex":"共点＝作用線が1点で交わる。この系ではモーメントを考えずベクトル和だけで扱える。"},{"q":"45°方向・100gの力の水平成分に最も近い値は。","ch":["約50g","約71g","約87g","100g","0g"],"a":1,"ex":"100×cos45°≈71g（垂直成分も≈71g）。"},{"q":"2つの力を平行四辺形の2辺として描いたとき、合力に相当するのは。","ch":["長い方の辺","対角線","短い方の辺","面積","周の長さ"],"a":1,"ex":"平行四辺形の法則：2力を辺とする対角線が合力。"},{"q":"共点力系がつり合う条件を図で表すと。","ch":["力ベクトルが閉じた多角形になる","全ての矢印が同じ向き","最大の力が他を上回る","合力が最大になる","モーメントの和がゼロだけでよい"],"a":0,"ex":"力ベクトルを継ぎ足して始点と終点が一致（閉じる）とき、合力ゼロ＝つり合い。"},{"q":"咬合平面に対し浅い角度で牽引したエラスティックの特徴は。","ch":["垂直（挺出）成分が大きい","前後（水平）成分が大きい","成分に分解できない","モーメントのみ生じる","力が消える"],"a":1,"ex":"浅い角度ほど水平成分が大きい。急角度ほど垂直成分（挺出）が増える。"}]},{"n":3,"part":1,"jp":"非共点力系と自由物体にかかる力","en":"Nonconcurrent Forces & the Free Body","color":"#FF3B30","ov":["力の作用線が1点で交わらない「非共点力系」を扱うと、いよいよモーメント（回転効果）が主役になります。ここでの中心操作は、1本の力を、抵抗中心を通る等価な『力＋カップル（force + couple）』に置き換える等価変換です。","作用点を作用線に沿って動かしても効果は変わりませんが、作用線から外れた点へ移すと、その“ずれ距離”に比例したカップル（回転）が付いてきます。この変換のおかげで、ブラケット（歯冠）にかけた1本の力が『抵抗中心を通る並進力』と『傾斜を起こすカップル』に分解して理解できます。“単一の力＝並進＋回転”の正体がここにあります。","解析の出発点は常に「自由物体図（free body diagram）」——対象（歯・歯群・装置）に働くすべての力とモーメントを漏れなく描いた図です。何かを動かす前に、その歯にかかる力と、つり合いで返る力を1枚に描く習慣が、Burstone流の思考の核になります。","この手続きは応用範囲が広く、たとえば舌側矯正で頬側の力系を舌側の作用点へ“等価変換”して動きを読む、といった場面でもそのまま使えます。位置が変われば付随するモーメントも変わる——それを計算し直すだけで、独自の“矯正物理”は存在しません。"],"clinical":["ブラケットにかけた力は『抵抗中心を通る力＋傾斜カップル』に置き換えて、傾斜の有無・向きを予測する。","舌側矯正では頬側の力系を舌側作用点に等価変換して初めて動きが読める。","動かす前に、その歯の自由物体図（かかる力・返る力）を1枚描く。"],"fig":["forcecouple","moment"],"quiz":[{"q":"非共点力系で新たに考慮が必要になる量は。","ch":["合力のみ","モーメント（回転）","電流","温度","摩擦のみ"],"a":1,"ex":"作用線が1点に交わらない＝モーメント（回転効果）を必ず考慮する。"},{"q":"作用点を抵抗中心へ移すとき、1本の力は何に置き換わるか。","ch":["より大きな1本の力","力＋カップル（偶力）","2本の平行な力","モーメントのみ","何も残らない"],"a":1,"ex":"作用点をずらすと、等価な『力＋カップル』になる（force+couple 等価変換）。"},{"q":"自由物体図（free body diagram）の目的は。","ch":["装置の見た目を描く","対象に働く全ての力とモーメントを可視化する","歯の色を記録する","レントゲンの代用","咬合紙の記録"],"a":1,"ex":"自由物体図は、対象に働く力とモーメントを漏れなく描く解析の出発点。"},{"q":"『作用線上なら作用点を動かしても効果は同じ』という性質を使う利点は。","ch":["力が増える","解析しやすい点へ力を移動できる","モーメントが消える","材料が節約できる","摩擦がなくなる"],"a":1,"ex":"作用線に沿う移動は効果不変。扱いやすい点（抵抗中心など）へ力を移して解析できる。"},{"q":"唇側の力系を舌側の作用点で考えるとき必要なのは。","ch":["新しい物理法則","等価力系への変換","力を無視すること","必ず力を2倍にする","モーメントを常にゼロにする"],"a":1,"ex":"位置が変われば等価力系（力＋付随モーメント）を求め直す。原理は同じ。"}]},{"n":4,"part":1,"jp":"ヘッドギア","en":"Headgear","color":"#FF3B30","ov":["ヘッドギアは頭部・頸部を固定源に使う口腔外装置です。動きの種類を決めるのは、外力の作用線が、動かしたい単位（上顎大臼歯や上顎歯列全体）の抵抗中心に対してどこを通るか、この一点に尽きます。","作用線が抵抗中心を通れば回転は起きず、歯体的な遠心移動に近づきます。抵抗中心の下を通れば挺出＋遠心傾斜、上を通れば挺出を抑えて圧下的に働きます。牽引方向（cervical＝低位、high-pull＝高位、combination）は、この作用線の高さを変えるための手段です。","アウターボウの長さと角度を調整すると作用線を上下できます。つまり臨床では『どんな動きが欲しいか→作用線を抵抗中心のどこに合わせるか→そのためのボウ形態と牽引方向』という順で設計します。動きが思い通りでないときは、まず作用線の高さを疑います。","垂直的コントロールの観点も重要です。ハイアングル（開咬傾向）では臼歯挺出を避けたいので high-pull を選び、cervical の挺出傾向を避けます。逆に挺出を積極的に使いたい局面もあり、顔貌型と目的で使い分けます。"],"clinical":["大臼歯を傾斜させず遠心へ動かすなら、作用線を大臼歯（歯列）の抵抗中心に通す。","ハイアングルでは high-pull で挺出を抑える。cervical は挺出・遠心傾斜を招きやすい。","アウターボウ角度＝作用線の上下調整。動きが不本意ならまず作用線の高さを見直す。"],"fig":["headgear"],"quiz":[{"q":"ヘッドギアで動きの種類（並進／傾斜）を決める最重要因子は。","ch":["ゴムの色","外力の作用線と抵抗中心の位置関係","装着時間だけ","ワイヤー径","患者の年齢のみ"],"a":1,"ex":"作用線が抵抗中心のどこを通るかで並進・傾斜・挺出/圧下が決まる。"},{"q":"頸部牽引（cervical）ヘッドギアが起こしやすい上顎大臼歯の動きは。","ch":["圧下","挺出・遠心傾斜","近心移動","捻転のみ","動かない"],"a":1,"ex":"cervical は作用線が下方で、大臼歯の挺出・遠心傾斜を招きやすい。"},{"q":"ハイアングル（開咬傾向）症例で挺出を避けたいとき選ぶ牽引は。","ch":["cervical pull","high-pull","近心牽引","どれでも同じ","牽引しない"],"a":1,"ex":"high-pull は作用線が上方で挺出を抑え、圧下的に働きやすい。"},{"q":"アウターボウの角度・長さを変える主目的は。","ch":["審美性","作用線の高さ（抵抗中心との関係）を調整する","摩擦を減らす","力を消す","色を変える"],"a":1,"ex":"アウターボウ調整＝作用線の上下調整で、抵抗中心との関係を設計する。"},{"q":"大臼歯を傾斜させず遠心へ“歯体的に”動かす条件は。","ch":["作用線が抵抗中心の遥か下を通る","作用線が抵抗中心を通る","力を最大にする","作用線が抵抗中心の遥か上を通る","力をゼロにする"],"a":1,"ex":"作用線が抵抗中心を通れば回転（傾斜）が生じず並進に近づく。"}]},{"n":5,"part":1,"jp":"顎間エラスティックの創造的活用","en":"Creative Use of Elastics","color":"#FF3B30","ov":["顎間（上下顎間）エラスティックは安価で強力ですが、その力は必ず“斜め”で、水平成分（前後の矯正力）と垂直成分（挺出）に分解されます。副作用の主因は、この垂直成分と、フックが抵抗中心から外れることで生じる付随モーメントです。","II級ゴム（上顎前方〜下顎後方）は上顎の遠心・下顎の近心方向に働くと同時に、下顎前歯の挺出・唇側傾斜、上顎大臼歯の挺出、咬合平面の傾斜を招きやすい。III級ゴムはその逆向き、垂直（box/up-and-down）ゴムは挺出で咬合を締める、というように向きで役割が変わります。","“創造的活用”とは、強いから漫然と使うのではなく、各歯（各単位）に何gの水平・垂直力と、どんなモーメントが返るかを分解して見積もり、意図してその成分を使うことです。掛け方（フック位置）を変えれば付随モーメント＝歯冠の傾斜もコントロールできます。","とりわけハイアングル症例では、垂直成分による臼歯挺出→下顎の後下方回転→開咬悪化のリスクがあるため、慎重な設計が要ります。成分分解とつり合いで“返る力”を先読みすることが、安全な活用の条件です。"],"clinical":["エラスティックは必ず水平・垂直成分に分解し、どの歯がどれだけ挺出するか事前に見積もる。","II級ゴムは下顎前歯の挺出・唇側傾斜、咬合平面傾斜を起こしやすい。ハイアングルで特に慎重に。","フック位置（作用点）が抵抗中心から外れるほど付随モーメント（傾斜）が大きい。"],"fig":["vector","equil"],"quiz":[{"q":"顎間エラスティックの力を臨床で読み解く基本操作は。","ch":["無視する","水平成分と垂直成分に分解する","常に2倍で見積もる","モーメントのみ考える","色で判断する"],"a":1,"ex":"斜めの力は水平（矯正）成分と垂直（挺出）成分に分解して評価する。"},{"q":"II級エラスティックが招きやすい典型的副作用は。","ch":["上顎前歯の圧下","下顎前歯の挺出・唇側傾斜と咬合平面の傾斜","大臼歯の圧下","捻転の消失","副作用はない"],"a":1,"ex":"II級ゴムは下顎前歯の挺出・唇側傾斜、咬合平面傾斜を起こしやすい。"},{"q":"ハイアングル（開咬傾向）症例で顎間ゴムを慎重に扱う理由は。","ch":["水平成分が過大だから","垂直（挺出）成分が咬合を開大させ得るから","色が目立つから","痛みが強いから","摩擦が増えるから"],"a":1,"ex":"挺出成分は臼歯挺出→下顎後下方回転→開咬悪化を招き得る。"},{"q":"フック位置が抵抗中心から離れるほど大きくなるのは。","ch":["水平成分","付随するモーメント（傾斜）","ゴムの寿命","摩擦","何も変わらない"],"a":1,"ex":"作用点が抵抗中心から離れるほどモーメント（傾斜効果）が増える。"},{"q":"本章の『創造的活用』の趣旨に最も近いのは。","ch":["強力だから多用する","成分とつり合いを設計して意図的に使う","副作用は無視する","できるだけ太いゴムを使う","常に垂直に掛ける"],"a":1,"ex":"力の成分・返るモーメントを設計して使うのが“創造的活用”。"}]},{"n":6,"part":1,"jp":"単一力と圧下による過蓋咬合の改善","en":"Deep Bite Correction by Intrusion","color":"#FF3B30","ov":["前歯を骨内へ押し込む“真の圧下”には、弱い持続力を前歯の抵抗中心を通る向きに与える必要があります。強すぎる力は歯根膜の虚血・硝子様変性を招き、かえって移動を遅らせます。圧下はとりわけ弱い力が有利な移動です。","ブラケット1点で押すと、作用線が抵抗中心の唇側前方を通るため、圧下と同時に唇側傾斜（flaring）が起きてしまいます。これを制御するのがBurstoneの圧下アーチ（intrusion arch）で、後方はチューブにしっかり入れてカップルを立て、前方は前歯に点接触で圧下力だけを与える1カップル系（静定）として設計します。","この装置では、前歯に圧下力（＋作用点次第の小さなモーメント）が働き、つり合いの必然として臼歯側には反作用——挺出力＋後方傾斜モーメント——が返ります。予測性が高いのは、力系が幾何だけで確定する静定系だからです。","設計の勘所は、返る力を読み切って臼歯側を守ること。臼歯を横連結する、あるいはTADで固定して望まぬ挺出・傾斜を抑えます。前歯の唇側傾斜を避けたいなら、作用点を後方（抵抗中心側）へ寄せるか、逆モーメントを組み込みます。"],"clinical":["真の圧下は弱い持続力（数十g/歯）を抵抗中心方向へ。強い力は逆効果。","圧下アーチでは臼歯に挺出＋後方傾斜が返る。横連結／TADで臼歯を守る。","前歯の唇側傾斜が困るなら、作用点を抵抗中心側へor逆モーメントを与える。"],"fig":["intrusion","equil"],"quiz":[{"q":"前歯の“真の圧下”に有利な力の性質は。","ch":["強い断続力","弱い持続力","方向は任意でよい","太いワイヤーの反発力","摩擦力"],"a":1,"ex":"弱い持続力が組織にやさしく圧下に有利。強すぎると硝子様変性・逆効果。"},{"q":"ブラケット1点で前歯を圧下しようとすると起きやすいのは。","ch":["純粋な圧下","圧下＋唇側傾斜（フレア）","純粋な挺出","捻転のみ","動かない"],"a":1,"ex":"作用線が抵抗中心前方を通り、圧下と同時に唇側傾斜（フレア）が生じやすい。"},{"q":"Burstone の圧下アーチはどの系に分類されるか。","ch":["2カップル系（不静定）","1カップル系（静定）","共点力系","摩擦系","無荷重系"],"a":1,"ex":"後方カップル＋前方点接触＝1カップル系（静定）で予測性が高い。"},{"q":"圧下アーチで臼歯に返る反作用として正しいのは。","ch":["圧下力＋前方傾斜","挺出力＋後方傾斜モーメント","何も返らない","捻転力のみ","近心力のみ"],"a":1,"ex":"つり合い上、前歯圧下の反作用として臼歯に挺出＋後方傾斜が返る。"},{"q":"前歯の唇側傾斜を抑えたいときの工夫は。","ch":["力を最大にする","作用点を抵抗中心側（後方）へ寄せる／逆モーメントを与える","臼歯を外す","ワイヤーを外す","傾斜は防げない"],"a":1,"ex":"作用線を抵抗中心に近づける（作用点後方化）か逆モーメントで傾斜を打ち消す。"}]},{"n":7,"part":1,"jp":"臼歯挺出による過蓋咬合の改善","en":"Correction by Posterior Extrusion","color":"#FF3B30","ov":["過蓋咬合は、前歯を圧下する代わりに臼歯を挺出させても改善できます。臼歯挺出で咬合高径が上がると下顎が後下方へ回転し、その結果としてオーバーバイトが減る、というメカニズムです。","この方針が向くのは、成長期でローアングル（過蓋・短顔傾向）・下顔面高が不足しているケースです。成長を味方につけられ、挺出が安定しやすい条件がそろっています。","逆にハイアングルや成人では、臼歯挺出は後戻りしやすく、下顎の後下方回転が下顔面高の増大・下顎後退として審美的に不利に働くことがあります。開咬を悪化させ得るため、安易には選べません。","重要なのは、前歯圧下と臼歯挺出は“どちらも咬合平面と下顎回転を介してオーバーバイトを減らす”点で統一的に理解できる一方、下顎回転の向きが真逆になることです。だから方針選択は、垂直的顔貌型・成長・下顔面高・スマイルラインで決めます。"],"clinical":["臼歯挺出が向くのは成長期・ローアングル・下顔面高不足。顔貌型で圧下と使い分ける。","ハイアングル／成人では挺出は後戻り・開咬悪化・下顎後退のリスク。安易に選ばない。","『overbiteは圧下でも挺出でも減るが下顎回転が真逆』を常に意識する。"],"fig":["extrusion"],"quiz":[{"q":"臼歯挺出による過蓋改善で起こる下顎の動きは。","ch":["前上方回転","後下方回転","側方移動","動かない","捻転"],"a":1,"ex":"臼歯挺出で咬合高径が上がり、下顎は後下方へ回転して咬合が開く。"},{"q":"臼歯挺出方針が最も向く垂直型は。","ch":["ハイアングル・長顔","ローアングル・短顔（成長期）","垂直型は無関係","開咬","重度叢生のみ"],"a":1,"ex":"ローアングル・下顔面高不足の成長期に向く。ハイアングルでは不利。"},{"q":"ハイアングル・成人で臼歯挺出を避ける理由として不適切なものは。","ch":["後戻りしやすい","下顎後下方回転が審美的に不利","開咬を悪化させ得る","咬合を安定させやすい","垂直的コントロールが難しい"],"a":3,"ex":"挺出は不安定で、ハイアングルでは開咬悪化・後退を招く。安定させやすい、は誤り。"},{"q":"前歯圧下と臼歯挺出の“共通する”作用機序は。","ch":["咬合平面と下顎回転を介して overbite を減らす","歯を全く動かさない","捻転を作る","摩擦を利用する","顎骨を切る"],"a":0,"ex":"両者とも咬合平面変化と下顎回転を介して overbite を減らす点で統一的。"},{"q":"方針選択（圧下 vs 挺出）で最も重視すべき情報は。","ch":["患者の好きな色","垂直的顔貌型・成長・下顔面高・スマイル","ワイヤーの在庫","装置メーカー","治療費のみ"],"a":1,"ex":"垂直型・成長・下顔面高・スマイルラインで方針を決める。"}]},{"n":8,"part":1,"jp":"つり合い（平衡）","en":"Equilibrium","color":"#FF3B30","ov":["つり合い（equilibrium）は本書の背骨です。ニュートンの第3法則により、歯にかけた力は必ず等しく逆向きに固定源へ返ります。閉じた装置（アーチワイヤーなど）では、全ての力の総和＝0、全てのモーメントの総和＝0 が常に成り立ちます。","この原理が意味するのは、副作用は“偶然”ではなく“必然”だということです。前歯にトルクを入れれば臼歯に逆モーメントが返り、どこかを圧下すればどこかが挺出する——返る力は、つり合いの式から予測できます。","したがって設計の目標は『副作用をゼロにする』ことではありません（それは物理的に不可能です）。目標は、返る力を望ましい歯（固定を活かせる歯）に向けること。副作用を消すのではなく、行き先を設計するのです。","実務では、何かを動かす前につり合い図を1枚描き、反作用がどこにどんな向きで返るかを先読みします。前歯圧下→臼歯挺出、前歯トルク→臼歯逆モーメント、といった“ペア”を暗記でなく原理として理解しておくと、あらゆる装置に応用できます。"],"clinical":["動かす前に『どこに反作用が返るか』をつり合い図で1枚描く。副作用は予測できる。","副作用ゼロは不可能。返る力を望ましい歯へ向ける（固定を活かす）設計を目指す。","前歯トルク→臼歯逆モーメント等の“ペア”を原理で理解する。"],"fig":["equil"],"quiz":[{"q":"閉じた矯正装置で常に成り立つ条件は。","ch":["力の和＝0 かつ モーメントの和＝0","力の和が最大","モーメントだけがゼロ","摩擦が最大","何も成り立たない"],"a":0,"ex":"つり合い＝力の総和ゼロ・モーメントの総和ゼロ。"},{"q":"矯正の“副作用”をつり合いの観点でどう捉えるか。","ch":["偶然の生物学的変化","作用反作用による必然で予測可能","装置の欠陥のみ","術者の技量のみ","無視してよい"],"a":1,"ex":"反作用は必然。返る力は予測でき、設計で誘導できる。"},{"q":"前歯に舌側根トルクを入れたとき臼歯に返るのは。","ch":["同じ向きのトルク","逆向きのモーメント","純粋な挺出のみ","何も返らない","摩擦のみ"],"a":1,"ex":"モーメントの総和ゼロより、臼歯へ逆モーメントが返る。"},{"q":"つり合いの原理が示す設計目標は。","ch":["副作用を完全にゼロにする","返る力を望ましい歯に向ける","力を最大化する","モーメントを無視する","固定源を使わない"],"a":1,"ex":"副作用ゼロは不可能。返る力を固定を活かす歯へ誘導するのが目標。"},{"q":"ニュートン第3法則が矯正で意味するのは。","ch":["力は消える","歯にかけた力は等大逆向きに固定源へ返る","力は2倍になる","摩擦だけが残る","モーメントは生じない"],"a":1,"ex":"作用反作用：かけた力は等しく逆向きに固定源へ返る。"}]},{"n":9,"part":2,"jp":"歯の位置を変えるバイオメカニクス","en":"Biomechanics of Altering Tooth Position","color":"#007AFF","ov":["本章は“動きの種類”の総合整理です。ブラケット位置でのモーメント対力の比（M/F比）が、歯の回転中心（center of rotation）の位置＝動きの種類を決めます。これは本書で最も重要な概念のひとつです。","おおまかな目安（単根歯・値は歯種で変動）：M/F≈0で制御されない傾斜（回転中心は抵抗中心付近）、≈7で制御された傾斜（回転中心≒根尖）、≈10で歯体移動（回転中心は無限遠＝平行移動）、≈12以上で根の移動・トルク（回転中心≒切縁）。M/Fを上げるほど回転中心が根尖側→さらに切縁側へ移っていく、と覚えます。","臨床の思考順序は『望むゴール（どの回転中心で動かすか）→必要なM/Fを逆算→そのM/Fをつくる力とカップル（トルク／ループ）を設計』です。ゴールのCRotを言語化することが治療計画の第一歩になります。","純粋な回転（捻転修正など）はカップルだけで、純粋な並進は力＋適切なカップルで実現します。1本の力だけで動かせば必ず制御されない傾斜になる——だから“力とカップルの配合”として動きを設計する視点が要ります。"],"clinical":["抜歯空隙閉鎖で前歯を歯体移動させたいなら M/F≈10 を確保。怠ると舌側傾斜（bowing）。","『どの回転中心で動かすか』を先に決め、必要M/Fを逆算して装置を設計する。","1本の力だけでは必ず制御されない傾斜。カップル（トルク／ループ）でM/Fをつくる。"],"fig":["mf","tipping"],"quiz":[{"q":"歯の“動きの種類”を決める最重要の設計値は。","ch":["力の色","ブラケット位置での M/F 比","ワイヤーの長さのみ","患者の年齢","摩擦係数"],"a":1,"ex":"M/F 比が回転中心＝動きの種類を決める。"},{"q":"M/F≈10 に対応する動きは。","ch":["制御されない傾斜","制御された傾斜","歯体移動（並進）","根移動（トルク）","純粋回転"],"a":2,"ex":"M/F≈10 で回転中心が無限遠＝歯体移動（並進）。"},{"q":"M/F≈0 のときの回転中心と動きは。","ch":["根尖付近・制御された傾斜","抵抗中心付近・制御されない傾斜","切縁・根移動","無限遠・並進","回転しない"],"a":1,"ex":"M/F≈0 は抵抗中心付近を中心とする制御されない傾斜。"},{"q":"臨床での正しい設計順序は。","ch":["装置→力→ゴール","ゴール（回転中心）→必要M/F→力とカップルの設計","力→色→装置","ワイヤー選択→ゴール","順序は不要"],"a":1,"ex":"ゴールの回転中心→必要M/Fの逆算→力＋カップルの設計、が正しい順序。"},{"q":"抜歯空隙閉鎖で M/F 不足だと前歯に起きるのは。","ch":["根移動","舌側傾斜（bowing）","純粋圧下","捻転消失","何も起きない"],"a":1,"ex":"M/F 不足＝傾斜寄り。前歯が舌側傾斜し bowing 咬合になる。"}]},{"n":10,"part":2,"jp":"歯の移動の3次元的概念","en":"3D Concepts in Tooth Movement","color":"#007AFF","ov":["実際の歯の移動は3次元です。抵抗中心は空間内の1点であり、回転は3つの軸まわり（傾斜・トルク・捻転に対応）で起こり得ます。2次元の『力＋カップル』の発想を、x・y・zの3軸へ拡張して考えるのが本章です。","力は3成分（近遠心・頬舌・垂直）に、モーメントも3軸まわりに分けて扱います。ある平面で意図した動きが、別の平面に望まない成分（連成＝coupling）を持ち込んでいないかを常に点検する必要があります。","3次元で考えると、抵抗中心の“位置”そのものが歯種・根形態・歯槽骨レベルで変わることが実感できます。単根歯では歯槽骨頂から根長の約1/3〜0.4根尖側が目安ですが、骨が下がれば抵抗中心も根尖側へ動きます。だから同じ力でも歯ごとに反応が違います。","デジタルセットアップやCBCTの時代でも、力を3成分・モーメントを3軸に分けて考える枠組みは変わらず有効です。むしろ3次元の可視化が容易になった今こそ、各成分を分けて点検する習慣が効きます。"],"clinical":["1平面で意図した動きが他平面に望まぬ成分（捻転・トルク）を作っていないか3Dで点検。","抵抗中心の位置は歯種・根形態・骨レベルで異なる。同じ力でも反応が違う理由はここ。","力を3成分・モーメントを3軸に分ける枠組みはデジタル時代も有効。"],"fig":["cres"],"quiz":[{"q":"3次元では力は何成分に分けて扱うか。","ch":["1成分","2成分","3成分（近遠心・頬舌・垂直）","6成分","分けられない"],"a":2,"ex":"力は3方向成分、モーメントは3軸成分で扱う。"},{"q":"3軸まわりの回転に対応しないものは。","ch":["傾斜","トルク","捻転","並進（平行移動）","以上すべて回転である"],"a":3,"ex":"並進は回転ではない。回転は傾斜・トルク・捻転の3軸。"},{"q":"『動きの連成（coupling）』とは。","ch":["力が消えること","ある平面の操作が別平面に望まぬ成分を作ること","摩擦の一種","捻転が起きないこと","抵抗中心が固定されること"],"a":1,"ex":"1平面での操作が他平面に副次成分を持ち込む現象。3D点検が必要。"},{"q":"同じ力でも歯ごとに反応が違う主因を3Dで説明すると。","ch":["色が違うから","抵抗中心の位置が歯種・根形態・骨レベルで異なるから","ゴムの寿命","気温","術者の気分"],"a":1,"ex":"抵抗中心の3D位置が歯ごとに異なるため反応が変わる。"},{"q":"3D思考の実務的効用として最も適切なのは。","ch":["力を無視できる","望まぬ副次成分を事前に発見・制御できる","モーメントが消える","摩擦がなくなる","抵抗中心が不要になる"],"a":1,"ex":"3Dで各成分を点検すると、望まぬ副次的動きを予防できる。"}]},{"n":11,"part":2,"jp":"矯正のアンカレッジ（固定）","en":"Orthodontic Anchorage","color":"#007AFF","ov":["アンカレッジ（固定）とは『望まない歯の移動に対する抵抗』です。つり合いにより力は必ず固定源へ返るので、固定とは“返る力にどれだけ耐えるか”の設計にほかなりません。空隙閉鎖・抜歯治療の成否は、この固定設計で決まります。","固定を差別化する主な手段は、M/Fの差（動かす側は傾斜させ、固定側は歯体的に保つ）、力の大きさ、連結する歯の本数、そしてTAD（ミニスクリュー）による絶対固定です。作用側と反作用側で“動きにくさ”に差をつけるのが差動固定（differential anchorage）の考え方です。","『固定は装置とは別に決まる』という素朴な理解は誤りです。固定は力系の設計そのものであり、返る力の大きさ・向き・M/Fを操作することで、望む歯だけを動かすように仕向けます。","固定を強めたいなら、連結歯数を増やす、反作用側のM/Fを歯体寄りに保つ（傾斜させない）、TADで絶対固定にする、などを組み合わせます。逆に反作用側を傾斜させると固定は容易に失われます。"],"clinical":["抜歯空隙を『前歯後退／臼歯前進のどちらに使うか』＝固定設計を最初に決める。","固定強化：連結歯数を増やす／反作用側を歯体的に保つ／TADで絶対固定。","固定は装置と独立ではない。返る力の向き・大きさ・M/Fを設計してつくる。"],"fig":["anchorage"],"quiz":[{"q":"アンカレッジ（固定）の定義として正しいものは。","ch":["歯を速く動かす力","望まない歯の移動に対する抵抗","ワイヤーの太さ","摩擦の別名","ゴムの色"],"a":1,"ex":"固定＝望まない移動への抵抗。力系設計の一部。"},{"q":"差動固定（differential anchorage）の考え方は。","ch":["全歯を同じに動かす","作用側と反作用側で動きにくさに差をつける","固定を無視する","力を最大にする","全て TAD にする"],"a":1,"ex":"M/F や力・歯数を操作して作用側と反作用側に差をつける。"},{"q":"TAD（ミニスクリュー）が提供するのは。","ch":["相対的固定","絶対固定（反作用歯を動かさない）","摩擦の増加のみ","審美性のみ","力の消失"],"a":1,"ex":"TAD は骨に固定源を置き、反作用歯を動かさない絶対固定を可能にする。"},{"q":"固定を強める方法として不適切なものは。","ch":["連結歯数を増やす","反作用側を歯体的（高M/F）に保つ","TADを併用する","反作用側の M/F を極端に小さくして傾斜させる","反作用歯を横連結する"],"a":3,"ex":"反作用側を傾斜（低M/F）させると固定は失われやすい。歯体的に保つのが正しい。"},{"q":"『固定は装置と独立に決まる』という考えへの本書の立場は。","ch":["正しい","誤り。固定は力系の設計そのもの","場合による","TADのときだけ正しい","無関係"],"a":1,"ex":"固定は返る力の設計そのもの。装置と独立ではない。"}]},{"n":12,"part":2,"jp":"応力・ひずみと生物学的応答","en":"Stress, Strain & the Biologic Response","color":"#007AFF","ov":["歯周組織に伝わって生物学的応答を引き起こすのは、“力”そのものではなく、応力（単位面積あたりの力）とひずみ（変形の割合）の分布です。細胞はこの応力・ひずみを感知し、圧迫側の骨吸収・牽引側の骨添加というリモデリングを起こします。","弾性域では応力＝E×ひずみ（フックの法則）が成り立ち、Eがヤング率（材料や組織の“硬さ”）です。矯正線の性質差の多くは、このEと、どこまで弾性的に戻れるか（弾性限・降伏点）で説明できます。","力が過大だと歯根膜が虚血し、無細胞の硝子様変性（hyalinization）が生じます。すると直接（前面）吸収が止まり、隣接骨の背面から進むアンダーマイニング吸収に切り替わります。移動は遅く・痛く・組織損傷的になります。ここから『弱い持続力が有利』という結論が、力学と生物の両面から導かれます。","応力は面積と分布に依存するため、同じ100gでも接触面積の小さい部位（TAD周囲や根の一点集中）では局所応力が高くなります。力の“大きさ”だけでなく“どう分布するか”まで意識することが、組織にやさしい移動の鍵です。"],"clinical":["『弱い持続力』が力学的にも生物学的にも有利。強すぎる力は硝子様変性で移動を遅らせる。","同じ力でも接触面積が小さい部位は局所応力が高い。力の分布まで意識する。","移動停滞＋強い痛みは過大力＝硝子様変性を疑い、力を弱め持続性を高める。"],"fig":["stress"],"quiz":[{"q":"歯周組織の生物学的応答を直接引き起こすのは。","ch":["力そのもの","応力・ひずみの分布","ワイヤーの色","摩擦のみ","温度のみ"],"a":1,"ex":"組織が感知するのは応力・ひずみの分布であり、それがリモデリングを起こす。"},{"q":"過大な力で歯根膜に生じ、移動を停滞させる現象は。","ch":["骨添加","硝子様変性（hyalinization）","セメント質新生","歯肉退縮のみ","捻転"],"a":1,"ex":"過大力で歯根膜が虚血・硝子様変性し、移動が停滞する。"},{"q":"硝子様変性に続いて起こる吸収様式は。","ch":["直接（前面）吸収","アンダーマイニング（背面）吸収","吸収は起きない","セメント質吸収のみ","骨添加のみ"],"a":1,"ex":"硝子様変性域では背面からのアンダーマイニング吸収に切り替わる（遅く痛い）。"},{"q":"『弱い持続力が有利』という結論の根拠として最も適切なのは。","ch":["安価だから","応力を至適域に保ち硝子様変性を避けられるから","見た目が良いから","摩擦が増えるから","根拠はない"],"a":1,"ex":"弱い持続力は応力を至適域に保ち、硝子様変性・停滞を避ける。"},{"q":"同じ力でも局所応力が高くなりやすいのは。","ch":["接触面積が大きい部位","接触面積が小さい・力が一点集中する部位","力がゼロの部位","モーメントがない部位","面積は無関係"],"a":1,"ex":"応力＝力/面積。面積が小さい・集中する部位で局所応力が高い。"}]},{"n":13,"part":3,"jp":"リンガルアーチ（舌側弧線装置）","en":"Lingual Arches","color":"#AF52DE","ov":["リンガルアーチは左右の臼歯を舌側で連結する装置で、構造は単純ながら拡大・非対称移動・固定強化に応用できます。両端がチューブに入れば2カップル系（不静定）、片端を点接触にすれば1カップル系（静定）として設計できます。","要点は、挿入時にワイヤーへ与えた曲げ・ねじれ（賦活＝activation）が、つり合いにより左右の臼歯へ力とモーメントとして返ることです。左右対称に賦活すれば対称な力、非対称に賦活すれば非対称な力が返ります。ここでも設計＝つり合いの読み解きです。","片端を点接触にして1カップル化すると、力系が幾何だけで確定します。これにより、片側だけの回転補正や非対称な移動といった“非対称な処方”を、予測性高く行えます。Burstone流の静定設計の入り口として好例です。","臼歯の横径（歯列幅）の維持・拡大・縮小、大臼歯の回転補正、固定の強化——単純な1本のワイヤーで複数の目的に応用できるのがこの装置の強みです。"],"clinical":["片端を点接触で1カップル化すると力系が確定し、片側だけの補正を予測性高く行える。","賦活（曲げ・ねじれ）の左右差＝返る力の左右差。非対称処方は意図して作る。","拡大・固定・回転補正など複数目的に、構造は単純なまま応用できる。"],"fig":["determinate"],"quiz":[{"q":"リンガルアーチの両端をチューブに入れると力系は。","ch":["共点力系","1カップル系（静定）","2カップル系（不静定）","無荷重","摩擦系"],"a":2,"ex":"両端がチューブに入る＝2カップル系（不静定）で、力系は静力学だけでは解けない。"},{"q":"力系を確定（静定化）したいときの工夫は。","ch":["両端をきつく入れる","片端を点接触（1カップル化）にする","太い線を使う","力を最大にする","賦活しない"],"a":1,"ex":"片端点接触で1カップル系にすると力系が幾何だけで確定する。"},{"q":"挿入時の賦活（曲げ・ねじれ）が意味するのは。","ch":["装置の劣化","つり合いにより臼歯へ返る力・モーメントの源","摩擦の増加","審美性の低下","何も起きない"],"a":1,"ex":"賦活した変形が、つり合いで臼歯へ力・モーメントとして返る。"},{"q":"非対称な力を出したいときは。","ch":["左右対称に賦活する","左右非対称に賦活する","賦活を避ける","力を消す","太さだけ変える"],"a":1,"ex":"賦活の左右差が返る力の左右差になる。非対称処方は意図的に作る。"},{"q":"リンガルアーチの応用として不適切なものは。","ch":["臼歯間幅の維持・拡大","固定の強化","片側の非対称補正","前歯の直接的トルク付与（単独で）","臼歯の回転補正"],"a":3,"ex":"リンガルアーチは臼歯の横径・固定・回転補正が主。前歯トルクを単独で担う装置ではない。"}]},{"n":14,"part":3,"jp":"抜歯治療と空隙閉鎖","en":"Extraction Therapies & Space Closure","color":"#AF52DE","ov":["抜歯治療の核心は、空隙をどう配分するか＝固定設計です。空隙を前歯後退に使うのか臼歯前進に使うのかを、差動固定（M/F差・力・歯数・TAD）で決めます。ここまでの全概念（M/F・つり合い・固定）が総合される章です。","空隙閉鎖には大きく2系統あります。摩擦を伴うスライディング（ワイヤー上を滑らせる）と、摩擦のないループ（ワイヤー自体の弾性で閉じる）です。ループ系は力系（M/F等）を作り込めて予測性が高い一方、スライディングは簡便ですが摩擦の影響を受けます。","前歯を歯体的に後退させたいなら M/F≈10 を確保する必要があります。これを怠るとM/Fが小さく、前歯が舌側傾斜して深いオーバーバイト＋くさび状の噛み合わせ（bowing effect）になります。“空隙を閉じる”のではなく“望む回転中心で閉じる”のが目標です。","固定の喪失（anchorage loss／burn）——臼歯が望まず前進すること——は空隙配分の失敗です。抜歯前に固定設計を決め、必要なら反作用側をTADや連結で守ります。"],"clinical":["抜歯前に『空隙を前歯後退／臼歯前進のどちらに使うか』を決める。これが治療の背骨。","前歯歯体後退には M/F≈10。怠ると bowing（前歯舌側傾斜＋深いバイト）。","予測性重視ならループ系（摩擦なし）。スライディングは摩擦の影響を受ける。"],"fig":["mf","anchorage"],"quiz":[{"q":"抜歯・空隙閉鎖の“核心”は。","ch":["ワイヤーの色","固定配分（前歯後退か臼歯前進か）の設計","装置メーカー","治療費","ゴムの本数"],"a":1,"ex":"空隙をどちらに使うかの固定配分＝差動固定の設計が核心。"},{"q":"摩擦の影響を受けやすい空隙閉鎖はどちらか。","ch":["ループメカニクス","スライディングメカニクス","どちらも受けない","どちらも同じ","摩擦は無関係"],"a":1,"ex":"スライディングはワイヤー上を滑らせるため摩擦の影響を受ける。"},{"q":"前歯を歯体的に後退させるのに必要な M/F の目安は。","ch":["≈0","≈2","≈10","常に0でよい","M/Fは無関係"],"a":2,"ex":"歯体移動には M/F≈10。不足すると傾斜（bowing）になる。"},{"q":"M/F 不足で空隙閉鎖したとき起きる副作用は。","ch":["根移動","ボウイング（前歯舌側傾斜＋深いバイト）","純粋圧下","捻転消失","何も起きない"],"a":1,"ex":"M/F不足＝傾斜寄りで、前歯舌側傾斜＋深いバイトのボウイングになる。"},{"q":"ループメカニクスの利点として正しいのは。","ch":["摩擦が大きい","力系を作り込め予測性が高い（摩擦がない）","常に弱い","固定が不要","設計が不要"],"a":1,"ex":"ループは摩擦がなく、力系（M/F等）を作り込めて予測性が高い。"}]},{"n":15,"part":3,"jp":"ワイヤーとブラケットが生む力","en":"Forces from Wires & Brackets","color":"#AF52DE","ov":["隣り合う2本のブラケットに1本のワイヤーを通すと、両ブラケットの相対的な角度差に応じて力とモーメントが生じます。Burstoneはこれを、2ブラケットの相対角度によって6つの幾何（geometries：ClassⅠ〜Ⅵ）に分類しました。","各幾何で、両端のモーメントの向き・比、そして垂直力の有無が決まります。両端が対称に傾く幾何では等大逆向きのモーメント（垂直力なし）、非対称な幾何では同方向のモーメント＋垂直力（挺出/圧下）が現れる、という具合です。","この分類を知ると、連続アーチ（2カップル系）で“ワイヤーを入れたら勝手に何が起きるか”を先読みできます。レベリング時に予期せぬ挺出／圧下が出たら、隣接ブラケットの相対角度（幾何）を疑うのが定石です。","臨床的な含意は大きく、ブラケットのポジショニング誤差は、この幾何を通じて力・モーメントの誤差になります。つまりブラケットの位置決めそのものが“力の設計”だということです。"],"clinical":["レベリングで予期せぬ挺出/圧下が出たら、隣接ブラケットの相対角度（幾何）を疑う。","ブラケットのポジショニング誤差は幾何を通じて力・モーメントの誤差になる。","連続アーチで何が起きるかは、区間ごとの幾何を読むと予測できる。"],"fig":["geometries"],"quiz":[{"q":"Burstone が示した、2ブラケット間の力系の分類数は。","ch":["2","4","6（ClassⅠ〜Ⅵ）","10","無限"],"a":2,"ex":"相対ブラケット角度により6つの幾何（ClassⅠ〜Ⅵ）に分類される。"},{"q":"この幾何を決める因子は。","ch":["ワイヤーの色","隣接2ブラケットの相対角度","患者の年齢","ゴムの本数","気温"],"a":1,"ex":"2ブラケットがワイヤーとなす相対角度が幾何を決める。"},{"q":"非対称な幾何で新たに現れやすいのは。","ch":["力が消える","垂直力（挺出/圧下）","摩擦の消失","色の変化","何も現れない"],"a":1,"ex":"非対称な幾何では同方向モーメントに加え垂直力（挺出/圧下）が出る。"},{"q":"レベリング時の“予期せぬ挺出/圧下”の力学的説明は。","ch":["生物学的偶然","隣接ブラケットの相対角度（幾何）による力系","摩擦のみ","ゴムの劣化","説明不能"],"a":1,"ex":"隣接ブラケットの幾何が生む垂直力で説明できる。"},{"q":"この分類の臨床的効用は。","ch":["色を選べる","ブラケット位置誤差が生む力を予測できる","摩擦が消える","力が2倍になる","固定が不要になる"],"a":1,"ex":"幾何を読めば、位置決め誤差が生む力・モーメントを先読みできる。"}]},{"n":16,"part":3,"jp":"静定装置とクリエイティブメカニクス","en":"Statically Determinate Appliances","color":"#AF52DE","ov":["静定（statically determinate）装置＝1カップル系は、力系が幾何だけで一義に決まるため、予測性・制御性が高いのが最大の利点です。片持ち梁（cantilever）が典型で、複雑な非対称移動や単独歯の3次元移動を明快に設計できます。","対して2カップル系（不静定）は両端がスロットに入り、力系がワイヤーの材質・形状・たわみに依存するため、静力学だけでは解けません。だから“難しい処方”ほど、あえて静定設計に落とし込むのがBurstone／セグメンテッドアーチの思想です。","セグメンテッドアーチ法は、歯列をいくつかのセグメントに区分し、その間を静定なばね（カンチレバーやTループ等）でつなぐ考え方です。1本の力＋既知のカップルなら、計算通りに歯が動きます。","クリエイティブメカニクスとは、この静定設計を積み木のように組み合わせて、既製の連続装置では難しい動き（単独歯の圧下＋トルク、非対称な空隙閉鎖など）を意図通りに作ることです。“予測できる力系を組む”という発想が核にあります。"],"clinical":["難しい非対称・単独歯移動ほど、静定（1カップル/カンチレバー）に落とし込むと計算通り動く。","連続アーチで読みにくい力系は、セグメント化して静定設計にすると制御できる。","『予測できる力系を積み木のように組む』のがクリエイティブメカニクスの本質。"],"fig":["determinate"],"quiz":[{"q":"静定（statically determinate）装置の最大の利点は。","ch":["安価","力系が幾何だけで確定し予測性が高い","摩擦が大きい","審美的","力が強い"],"a":1,"ex":"静定＝力系が幾何だけで一義に決まり、予測性・制御性が高い。"},{"q":"代表的な静定装置は。","ch":["連続アーチ","カンチレバー（片持ち梁）","顎間ゴムのみ","両端固定のワイヤー","ヘッドギア"],"a":1,"ex":"一端固定・他端自由のカンチレバーが典型的な静定（1カップル）装置。"},{"q":"2カップル系（不静定）が読みにくい理由は。","ch":["力がゼロだから","力系がワイヤー特性に依存するから","摩擦がないから","色が違うから","静定だから"],"a":1,"ex":"両端がスロットに入ると力系がワイヤー特性に依存し、静力学だけでは解けない。"},{"q":"難しい非対称移動への Burstone 流アプローチは。","ch":["連続アーチで力任せ","静定（セグメント/カンチレバー）に落とし込む","ゴムだけで動かす","力を最大化する","何もしない"],"a":1,"ex":"難しい処方ほど静定化して予測通りに動かす。"},{"q":"クリエイティブメカニクスの本質に最も近いのは。","ch":["既製装置に従う","予測できる力系を組み合わせて意図通りの動きを作る","力を無視する","摩擦を利用する","色で設計する"],"a":1,"ex":"予測できる静定な力系を積み木のように組む発想。"}]},{"n":17,"part":3,"jp":"顎顔面変形のバイオメカニクスと治療","en":"Dentofacial Deformity","color":"#AF52DE","ov":["顎変形症では、歯だけでなく顎骨自体を外科（orthognathic surgery）や骨延長（distraction osteogenesis）で動かします。スケールが骨に変わっても、力・モーメント・つり合いの原理はそのまま通用します。","術前矯正の役割は“脱代償（decompensation）”です。骨格的不正を歯が代償して傾いている状態を、外科で得たい骨の動きを妨げないように配列し直します。ここでM/F・トルクの制御を誤ると、外科の設計自体が破綻します。","術後は、大きく変わった顎位・咬合に対して、つり合いの読み解き（どの歯にどんな力が返るか）で咬合を仕上げ、後戻りを抑えます。バイオメカニクスは口腔外科との“共通言語”としても機能します。","要するに、対象が歯であれ骨片であれ、『どんな力系をかければ、つり合いの上でどう動くか』という問いは一貫しています。この普遍性こそ、力学を学ぶ価値です。"],"clinical":["術前矯正では脱代償が要。M/F・トルク制御を誤ると外科設計が破綻する。","口腔外科との共通言語として力学を使い、骨片・歯列に返る力を読んで術後を安定させる。","対象が骨でも、力・モーメント・つり合いの原理は歯の移動と同じ。"],"fig":["equil"],"quiz":[{"q":"顎変形症で歯だけでなく動かす対象は。","ch":["ワイヤーのみ","顎骨自体（外科・骨延長）","ゴムのみ","ブラケットのみ","何も動かさない"],"a":1,"ex":"顎骨自体を外科や骨延長で移動する。力学の原理は不変。"},{"q":"術前矯正での『脱代償（decompensation）』の目的は。","ch":["審美性のみ","外科の骨移動を妨げない歯列配置","摩擦低減","固定の放棄","力の最大化"],"a":1,"ex":"代償傾斜を除き、外科で得たい骨の動きを妨げないよう歯を配列する。"},{"q":"顎変形症治療でバイオメカニクスが果たす役割は。","ch":["不要である","術前準備・術後咬合安定・返る力の管理","色の選択","費用計算のみ","手術の代替"],"a":1,"ex":"術前準備、術後の咬合安定、骨片・歯列に返る力の管理に力学が生きる。"},{"q":"術前矯正で M/F・トルク制御を誤ると。","ch":["問題ない","外科設計自体が破綻し得る","摩擦が減る","色が変わる","固定が強まる"],"a":1,"ex":"歯の位置・傾斜が外科前提を崩すと、手術設計が破綻する。"},{"q":"本章が示す普遍的メッセージは。","ch":["骨移動には力学が不要","スケールが変わっても力・モーメント・つり合いは不変","外科では固定が不要","摩擦が主役","M/Fは無関係"],"a":1,"ex":"対象が骨でも、力・モーメント・つり合いの原理は一貫している。"}]},{"n":18,"part":3,"jp":"ミニスクリューのバイオメカニクス","en":"Biomechanics of Miniscrews","color":"#AF52DE","ov":["ミニスクリュー（TAD）は骨に固定源を置くことで“絶対固定”を実現し、歯列に頼らない力の起点を作ります。これによりつり合いの制約が緩み、従来は困難だった動き——歯列全体の圧下、遠心移動、非対称移動——が可能になります。","ただし力学の原則は免除されません。TADからの力の作用線が、動かす単位の抵抗中心のどこを通るかで、並進か傾斜かが決まります。作用線が抵抗中心を外れれば、TADを使っていても傾斜（モーメント）が付随します。","TAD自体にも反力がかかります。埋入部の皮質骨・海綿骨から受ける反力、そして局所の高い応力です。過大な力や不適切な埋入角度は、この局所応力の集中を通じて緩み・脱落を招きます。","したがってTADでも『作用線と抵抗中心』を設計し、同時にスクリュー周囲の応力（骨質・皮質骨の厚み・力の大きさ）を管理することが、安定した絶対固定の条件になります。"],"clinical":["TADは絶対固定を与えるが、作用線が抵抗中心を外れれば傾斜が付随。作用線設計は免除されない。","歯列全体の圧下・遠心移動など、従来困難な動きをTAD起点で設計できる。","過大な力・不適切な埋入角度は脱落の原因。TAD周囲の応力・皮質骨の質を意識する。"],"fig":["tad"],"quiz":[{"q":"ミニスクリュー（TAD）が提供する主な利点は。","ch":["摩擦の増加","骨内固定源による絶対固定と自由な力の起点","審美性のみ","力の消失","M/Fの無効化"],"a":1,"ex":"TADは骨に固定源を置き、絶対固定と歯列に頼らない力の起点を提供する。"},{"q":"TADを使っても『動きの種類』を決めるのは。","ch":["スクリューの色","力の作用線と抵抗中心の関係","埋入日","患者の年齢のみ","摩擦のみ"],"a":1,"ex":"TADでも作用線が抵抗中心のどこを通るかで並進・傾斜が決まる。"},{"q":"TADで新たに可能になりやすい動きは。","ch":["何も変わらない","歯列全体の圧下・遠心移動など","捻転の禁止","摩擦の消去","力の増幅"],"a":1,"ex":"歯列に頼らないため、歯列一括の圧下・遠心などが可能になる。"},{"q":"TAD脱落の主因として適切なものは。","ch":["色が濃い","過大な力・不適切な埋入角度（局所応力）","軽い力","審美不良","M/Fが小さい"],"a":1,"ex":"過大力・不適切角度による局所応力の集中が脱落を招く。"},{"q":"『TADなら作用線を気にしなくてよい』という考えは。","ch":["正しい","誤り。作用線と抵抗中心の設計は免除されない","場合による","摩擦次第","無関係"],"a":1,"ex":"TADでも作用線が抵抗中心を外れれば傾斜が付随する。設計は必要。"}]},{"n":19,"part":4,"jp":"矯正装置における摩擦の役割","en":"The Role of Friction","color":"#FF9500","ov":["スライディングメカニクスでは、歯がワイヤー上を滑る際の“抵抗”が力の伝達を左右します。実際に歯へ伝わる力は『加えた力 − 抵抗』であり、摩擦を軽視すると『思ったより動かない／固定が思わぬ方向に負ける』ことになります。","この抵抗は、古典的摩擦（垂直力×摩擦係数）だけでは説明できません。ワイヤーとスロットの角度によるバインディング（binding＝噛み込み）と、接触部の刻みによるノッチング（notching）が加わります。特に角度がつくとバインディングが急増し、古典的摩擦より支配的になることが多いのが要点です。","したがって、レベリングが不十分なまま（角度が残ったまま）スライドさせると、抵抗が増して滑走せず、固定も意図せず負けやすくなります。まず十分に整列させてから滑らせるのが原則です。","摩擦を減らす工夫（表面性状・結紮方法・セルフライゲーション）と、そもそも摩擦を避けるループ系の選択——“摩擦をどう扱うか”は、スライディングとループのどちらを選ぶかという設計判断に直結します。"],"clinical":["スライディングでは『伝わる力＝加えた力−抵抗』。摩擦を見込んで力を設定する。","角度がつくとバインディングが急増。レベリング不足のままスライドしない。","予測性・低摩擦が要る局面はループ系（摩擦なし）を選ぶ。"],"fig":["friction"],"quiz":[{"q":"スライディング時に歯へ伝わる力の考え方は。","ch":["加えた力そのまま","加えた力−摩擦（抵抗）","加えた力×2","摩擦のみ","常にゼロ"],"a":1,"ex":"伝達力＝加えた力−抵抗（摩擦）。摩擦を見込む必要がある。"},{"q":"滑走抵抗を構成しないものは。","ch":["古典的摩擦","binding（噛み込み）","notching（刻み）","重力による浮力","以上のうち浮力"],"a":3,"ex":"抵抗＝古典的摩擦＋binding＋notching。浮力は関係ない。"},{"q":"ワイヤーとスロットに角度がつくと急増するのは。","ch":["古典的摩擦","binding（噛み込み）","審美性","弾性","力の消失"],"a":1,"ex":"角度が増すと binding が急増し、古典的摩擦より支配的になりやすい。"},{"q":"摩擦をそもそも避けたいときの選択は。","ch":["スライディングを強める","ループ系（摩擦なし）を選ぶ","太い線で滑らせる","力を最大化する","結紮を強める"],"a":1,"ex":"ループ系はワイヤーの弾性で閉じ摩擦がない。予測性が要る局面に有利。"},{"q":"レベリング不十分なままスライドさせると起きやすいのは。","ch":["摩擦が減る","binding増大で動かない・固定が負ける","力が増幅","審美向上","何も起きない"],"a":1,"ex":"角度が残ると binding が増え、滑走せず固定も意図せず負けやすい。"}]},{"n":20,"part":4,"jp":"矯正用ワイヤー材料の性質と構造","en":"Properties of Wire Materials","color":"#FF9500","ov":["ワイヤーの臨床挙動は、強さ（strength）・剛性（stiffness）・可動域（range）・弾性回復（springback）・成形性（formability）で整理できます。これらは互いにトレードオフの関係にあり、同じ材料では剛性を下げると可動域が広がります。","剛性はE（ヤング率）×I（断面二次モーメント）で決まります。丸線では剛性が直径の4乗で効き、梁の長さの3乗で効くため、“細くする・長くする（ループやヘリックスで実効長を稼ぐ）”と力は劇的にやわらかくなります。","主要材料は用途で使い分けます。ステンレス鋼（高剛性・高強度・安価）、コバルトクロム（Elgiloy：熱処理で硬化）、ニッケルチタン（NiTi：超弾性・形状記憶で広い可動域・弱く一定の力だが成形/溶接不可）、ベータチタン（TMA：SSより低剛性で成形・溶接性に優れる中間材）。","初期の強い叢生には、広い可動域と弱い持続力を持つNiTiが有利です。力系を作り込む段階や仕上げには、成形できるSS/TMAの角形線が向きます。『どの段階で何を作りたいか』で材料の性質を選ぶ、という発想が次章のワイヤー選択に繋がります。"],"clinical":["初期の強い叢生は広レンジ・弱力のNiTi。力系構築・仕上げは成形できるSS/TMA。","剛性は断面（丸線は直径の4乗）と長さ（3乗）で激変。細く・長くすると力はやわらかく。","強さ・剛性・レンジ・成形性はトレードオフ。段階ごとに優先順位を変える。"],"fig":["wire","stress"],"quiz":[{"q":"ワイヤーの剛性（stiffness）を決める式は。","ch":["E×I（ヤング率×断面二次モーメント）","力×時間","面積÷長さ","色×太さ","摩擦×角度"],"a":0,"ex":"曲げ剛性は E（材料）×I（断面形状）で決まる。"},{"q":"広い range・弱く一定の力・形状記憶を持つ材料は。","ch":["ステンレス鋼","ニッケルチタン（NiTi）","コバルトクロム","金合金","アルミ"],"a":1,"ex":"NiTiは超弾性・形状記憶で広いrangeと弱く一定の力を持つ（成形/溶接不可）。"},{"q":"SSより低剛性で成形性・溶接性に優れる中間材は。","ch":["NiTi","ベータチタン（TMA）","純チタン","金","アルミ"],"a":1,"ex":"TMA（ベータチタン）はSSより低剛性で成形・溶接ができる中間材。"},{"q":"丸線の剛性は直径の何乗で効くか。","ch":["1乗","2乗","4乗","0.5乗","無関係"],"a":2,"ex":"曲げ剛性は丸線で直径の4乗、長さは3乗で効く。"},{"q":"初期の強い叢生に NiTi が向く理由は。","ch":["剛性が高いから","広いrangeと弱く一定の力を出せるから","成形しやすいから","安価だから","溶接できるから"],"a":1,"ex":"広いrangeで大きなたわみでも弱く一定の力を出せるため初期整列に向く。"}]},{"n":21,"part":4,"jp":"アーチワイヤーの選び方","en":"How to Select an Archwire","color":"#FF9500","ov":["本章は全体の実践的まとめです。アーチワイヤー選択は『その治療段階の目的』で決まります。初期整列＝広い可動域・弱い力（細いNiTi）、力系を作り込む段階＝成形できるSS/TMAの角形線、仕上げ＝トルク・咬合の微調整。","選択の変数は、材料（E）・断面（丸/角、太さ→I）・長さや形態（ループで実効長を稼ぐ）です。これらを組み合わせて、必要な力の大きさ・一定性・作れる力系（トルクの可否）を作ります。荷重‐たわみ率（スティフネス）が低いほど、たわみが変わっても力が変わりにくく、弱く一定の力を長く出せます。","重要なのは、“強く・一定で・作り込める”を一度にすべては得られないことです。強さ・剛性・可動域・成形性はトレードオフなので、段階ごとに何を優先するかを切り替えます。","結局、アーチワイヤー選択は本書全体の集約です。M/F・つり合い・固定・摩擦・材料の性質という道具を、患者ごと・段階ごとに配合する——ここまでの各章は、この最後の実践判断のために積み上げられてきた、と理解すると学習が一本につながります。"],"clinical":["初期整列＝細いNiTi、力系構築＝角形SS/TMA、仕上げ＝トルク・咬合微調整、と段階で使い分ける。","『強く・一定で・作り込める』は同時に得られない。段階ごとに優先順位を切り替える。","ワイヤー選択は本書の集約。M/F・つり合い・固定・摩擦・材料を患者と段階で配合する。"],"fig":["loaddeflection","wire"],"quiz":[{"q":"アーチワイヤー選択を最も左右するのは。","ch":["ワイヤーの色","その治療段階の目的","在庫","患者の好み","気温"],"a":1,"ex":"段階の目的（整列/力系構築/仕上げ）が選択を決める。"},{"q":"初期のレベリング・整列に最も向くのは。","ch":["太い角形SS","細いNiTi（広range・弱力）","太い角形TMA","リンガルアーチ","ヘッドギア"],"a":1,"ex":"初期は広いrangeと弱い力の細いNiTiが向く。"},{"q":"トルクなど力系を作り込む段階に向くのは。","ch":["丸線NiTiのみ","成形できる角形SS/TMA","ゴムのみ","細い丸線","選ばない"],"a":1,"ex":"力系（トルク）を作るには成形可能な角形SS/TMAが向く。"},{"q":"『強く・一定で・作り込める』を同時に得られない理由は。","ch":["材料が高いから","強さ・剛性・range・成形性がトレードオフだから","色の制約","摩擦のせい","得られる"],"a":1,"ex":"これらの性質は互いにトレードオフで、段階ごとに優先順位を変える。"},{"q":"本書全体におけるアーチワイヤー選択の位置づけは。","ch":["無関係な付録","M/F・つり合い・固定・摩擦・材料を配合する実践的集約","最初に学ぶ基礎","物理と無関係","審美の話"],"a":1,"ex":"各章の道具を患者・段階ごとに配合する、本書の集約的実践判断。"}]}];
+var PHYS=[{"sec":"基礎","id":"vector","t":"力はベクトル（大きさ・向き・作用点）","fig":"vector","d":"力は大きさ・向き・作用点をもつ矢印で、足し算(合成)も分解もできます。45°ならcos/sinがともに約0.7で水平と垂直がほぼ半々。臨床では斜めのエラスティックを『前後の矯正成分＋挺出/圧下成分』に読み替えるのが第一歩です。"},{"sec":"基礎","id":"moment","t":"モーメント（回転させる働き）","fig":"moment","d":"モーメント M＝力F×抵抗中心までの距離d（単位 g·mm）。ブラケットは歯冠にあり、抵抗中心は根の中ほどにあるため、1本の力は並進だけでなく必ず回転(傾斜)を伴います。距離が離れるほど回転は強くなります。"},{"sec":"基礎","id":"couple","t":"偶力（カップル）＝純粋な回転","fig":"couple","d":"等大・逆向き・平行な2力の組。合力はゼロなので歯は並進せず、回転だけが残ります。偶力の大きさは『力×2力間の距離』で、対象上のどこで測っても同じ(作用点に依らない)のが特徴。角形ワイヤーのトルクの正体です。"},{"sec":"基礎","id":"forcecouple","t":"力の等価変換（作用点を移す）※難所","fig":"forcecouple","d":"1本の力を抵抗中心へ平行移動すると、『同じ大きさの力＋偶力(M＝F×移動距離)』に置き換わります。これが『単一の力＝並進＋回転』の数学的な正体。ブラケット上の力を抵抗中心での力系へ翻訳する操作で、設計の要になります。"},{"sec":"基礎","id":"equil","t":"つり合い（作用・反作用と副作用）","fig":"equil","d":"閉じた系では力の総和もモーメントの総和もゼロ。だから歯にかけた力は、必ず固定源へ等しく逆向きに返ります。副作用は偶然ではなく必然で、事前に予測できます。返る力を『望ましい歯』へ向けるのが設計の腕です。"},{"sec":"力系の設計","id":"cres","t":"抵抗中心 CRes と回転中心 CRot","fig":"cres","d":"抵抗中心は歯の形態と歯槽骨で決まる固定点(単根歯で歯槽頂から根長の約1/3〜0.4根尖側)。回転中心は術者が力(M/F比)で動かせる点です。骨が下がるとCResは根尖側へ移動。この2つを区別することが、あらゆる設計の出発点になります。"},{"sec":"力系の設計","id":"mf","t":"M/F比（動きの種類を決める）","fig":"mf","d":"M/F比を上げるほど回転中心が根尖→無限遠(歯体移動)→切縁へ移ります。目安はM/F≈0で制御されない傾斜、≈7で制御された傾斜、≈10で歯体移動、≈12以上で根移動(トルク)。歯ごとに、与える力Fに対し必要なモーメントMを設計します。"},{"sec":"力系の設計","id":"tipping","t":"移動様式（傾斜・歯体移動・根移動）","fig":"tipping","d":"歯の動きは、制御されない傾斜／制御された傾斜(根尖を軸)／歯体移動／根移動(トルク)に整理できます。臨床の多くは傾斜と歯体移動の中間で、狙った回転中心になるよう必要なM/F比を作りにいくのが本質です。"},{"sec":"力系の設計","id":"anchorage","t":"アンカレッジ（固定）と差動的固定","fig":"anchorage","d":"つり合いで返る反作用を、どの単位に受けさせるかの設計。動かしたい歯のM/Fを下げ、固定したい歯のM/Fを上げる、あるいは根面積差・傾斜移動差を使う『差動的固定』が基本。理想の絶対固定はミニスクリューで近似します。"},{"sec":"力系の設計","id":"intrusion","t":"圧下のメカニクス（真の圧下）","fig":"intrusion","d":"前歯の真の圧下には、弱い持続力を抵抗中心を通るように与えます。ブラケット1点で押すと圧下と同時に唇側傾斜(フレア)が起きます。Burstoneの圧下アーチは1カップル系で、臼歯には反作用として挺出力＋後方傾斜が返ります。"},{"sec":"応用・発展（難しいところ）","id":"determinate","t":"静定 vs 不静定（1/2カップル系）","fig":"determinate","d":"片端をカップル、片端を点接触にした『1カップル系(静定)』は、力系が幾何だけで確定し予測が容易。両端を固定した『2カップル系(不静定)』はワイヤー特性に依存し読みにくい。臨床の見通しやすさは、この違いから生まれます。"},{"sec":"応用・発展（難しいところ）","id":"geometries","t":"相対ブラケット幾何（ジオメトリ I〜VI）※最難関","fig":"geometries","d":"2つのアタッチメントのなす角度差で、ワイヤーが生む力系は6つのクラスに分かれます。両端モーメントが同符号か異符号かで挙動が一変し、V字ベンドは中央だと対称な2カップル、偏位すると非対称モーメント＋垂直力を生みます。最も直感に反する領域です。"},{"sec":"応用・発展（難しいところ）","id":"loaddeflection","t":"荷重‐たわみ率（スティフネスの設計）","fig":"loaddeflection","d":"荷重‐たわみ曲線の傾きが剛性で、E(材料)×I(断面二次モーメント)で決まります。Iは断面の径の4乗、装置長の3乗に効くため、少し細く・長くするだけで剛性は激減。低剛性ほど弱く一定の力を長く出せ、生理的に有利です。"},{"sec":"応用・発展（難しいところ）","id":"stress","t":"応力・ひずみと生体反応","fig":"stress","d":"弾性域では応力＝E×ひずみ(フックの法則)で、傾きEがヤング率。降伏点を超えると永久変形が残ります。歯根膜では過大な力で圧迫側が阻血し、ヒアリニゼーション(硝子様変性)を起こして移動が停滞。だから弱い持続力が理にかなうのです。"},{"sec":"応用・発展（難しいところ）","id":"wire","t":"ワイヤー材料の3つの性質","fig":"wire","d":"ワイヤーは剛性(stiffness)・強さ(strength＝扱える最大負荷)・可動域(range＝弾性的に戻る範囲)で特徴づけられます。SSは剛性が高く、NiTiは低剛性＋超弾性で広い可動域、TMAは中間で溶接可。局面ごとに使い分けます。"},{"sec":"応用・発展（難しいところ）","id":"friction","t":"摩擦・バインディング・ノッチング ※難所","fig":"friction","d":"スライディングの抵抗は、古典的摩擦(μN)だけでなく、ワイヤーとスロットの角度接触による『バインディング』、刻み込む『ノッチング』の合計。実際の抵抗の多くは角度依存のバインディングで、単純な摩擦式だけでは説明できません。"},{"sec":"応用・発展（難しいところ）","id":"tad","t":"骨性固定（ミニスクリュー）と絶対固定","fig":"tad","d":"歯ではなく骨に直接支持を取り、反作用を骨で受けます。理想の『動かない固定＝絶対固定』に近づけるため、片顎で完結する複雑な力系が組めるように。挿入部位と、力の作用線をどう抵抗中心に対して設計するかが成否を分けます。"},{"sec":"応用・発展（難しいところ）","id":"headgear","t":"口腔外固定と作用線の設計","fig":"headgear","d":"外力の作用線が大臼歯の抵抗中心のどこを通るかで、並進・傾斜・挺出/圧下が決まります。high-pull(上方)は挺出を抑え、cervical(下方)は挺出・遠心傾斜を招きやすい。牽引方向の設計＝垂直成分の作り分けです。"},{"sec":"応用・発展（難しいところ）","id":"extrusion","t":"挺出のメカニクスと副作用","fig":"extrusion","d":"後方の挺出は咬合平面を変える手段になりますが、臼歯の挺出は下顎の後下方回転を招き、ハイアングルでは開咬を悪化させ得ます。挺出移動は骨添加を伴い後戻りしやすいため、必要量と保定を見据えて使います。"}];
+
+/* 物理・臨床のダイアグラム（18種＋独自作図） */
+/* 物理の簡易ダイアグラム（16種・独自作図） */
+function fArrow(x1,y1,x2,y2,c,w){w=w||3;var a=Math.atan2(y2-y1,x2-x1),h=9;
+ var ax=x2-h*Math.cos(a-0.42),ay=y2-h*Math.sin(a-0.42),bx=x2-h*Math.cos(a+0.42),by=y2-h*Math.sin(a+0.42);
+ return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/><path d="M'+ax+' '+ay+' L'+x2+' '+y2+' L'+bx+' '+by+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>';}
+function dl(x1,y1,x2,y2,c){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(c||"#c7c7cc")+'" stroke-width="1.4" stroke-dasharray="4 3"/>';}
+function marc(cx,cy,r,c,cw){var a0=cw?-135*Math.PI/180:135*Math.PI/180,a1=cw?135*Math.PI/180:-135*Math.PI/180;
+ var x0=cx+r*Math.cos(a0),y0=cy+r*Math.sin(a0),x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1);
+ var phi=cw?Math.atan2(Math.cos(a1),-Math.sin(a1)):Math.atan2(-Math.cos(a1),Math.sin(a1));
+ var b1x=x1-10*Math.cos(phi-0.5),b1y=y1-10*Math.sin(phi-0.5),b2x=x1-10*Math.cos(phi+0.5),b2y=y1-10*Math.sin(phi+0.5);
+ return '<path d="M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r+' '+r+' 0 1 '+(cw?1:0)+' '+x1.toFixed(1)+' '+y1.toFixed(1)+'" fill="none" stroke="'+c+'" stroke-width="2.4" stroke-linecap="round"/><path d="M'+b1x.toFixed(1)+' '+b1y.toFixed(1)+' L'+x1.toFixed(1)+' '+y1.toFixed(1)+' L'+b2x.toFixed(1)+' '+b2y.toFixed(1)+'" fill="none" stroke="'+c+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';}
+function toothS(cx,ty,cres,br){var s='<path d="M'+(cx-14)+' '+(ty+30)+' L'+(cx+14)+' '+(ty+30)+' L'+(cx+9)+' '+(ty+66)+' L'+cx+' '+(ty+82)+' L'+(cx-9)+' '+(ty+66)+' Z" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><rect x="'+(cx-15)+'" y="'+ty+'" width="30" height="30" rx="5" fill="#f2f5f8" stroke="#8b97a2" stroke-width="1.4"/>';
+ if(br) s+='<rect x="'+(cx-19)+'" y="'+(ty+10)+'" width="5" height="10" rx="1.5" fill="#42525f"/>';
+ if(cres) s+='<circle cx="'+cx+'" cy="'+(ty+52)+'" r="6" fill="#fff" stroke="#FF9500" stroke-width="2.4"/><circle cx="'+cx+'" cy="'+(ty+52)+'" r="2" fill="#FF9500"/>';return s;}
+function cx_(x,y,c){return '<line x1="'+(x-6)+'" y1="'+(y-6)+'" x2="'+(x+6)+'" y2="'+(y+6)+'" stroke="'+c+'" stroke-width="2.2"/><line x1="'+(x-6)+'" y1="'+(y+6)+'" x2="'+(x+6)+'" y2="'+(y-6)+'" stroke="'+c+'" stroke-width="2.2"/>';}
+
+function diagram(kind){
+ var R="#FF3B30",B="#007AFF",P="#AF52DE",O="#FF9500",vb="0 0 300 150",inner="",cap="";
+ if(kind==="vector"){inner='<line x1="40" y1="120" x2="270" y2="120" stroke="#ddd"/><line x1="60" y1="20" x2="60" y2="130" stroke="#ddd"/>'+
+   dl(60,120,190,120)+dl(190,120,190,45)+fArrow(60,120,190,45,R,3.5)+fArrow(60,120,190,120,B,2.6)+fArrow(190,120,190,45,P,2.6)+
+   '<text x="196" y="42" font-size="11" fill="'+R+'">合力 F<\/text><text x="90" y="135" font-size="10" fill="'+B+'">水平 F·cosθ<\/text><text x="196" y="90" font-size="10" fill="'+P+'">垂直 F·sinθ<\/text>';
+   cap="斜めの力は水平＋垂直成分に分解できる。45°ならほぼ半々。";}
+ else if(kind==="moment"){inner=toothS(110,25,true,true)+fArrow(88,45,55,45,R,3.4)+'<text x="30" y="41" font-size="11" fill="'+R+'">力 F<\/text>'+dl(55,45,55,110)+dl(110,77,55,77)+'<text x="60" y="72" font-size="9" fill="#8b97a2">d<\/text>'+marc(110,77,28,R,true)+'<text x="150" y="80" font-size="11" fill="'+R+'">M = F × d<\/text>';
+   cap="抵抗中心(橙)を外れた力は、並進に加えて回転(傾斜)を必ず生む。";}
+ else if(kind==="couple"){inner=toothS(150,25,true)+fArrow(135,47,100,47,R,3.2)+fArrow(120,97,155,97,R,3.2)+marc(150,80,38,R,false)+'<text x="200" y="72" font-size="11" fill="#000">合力=0<\/text><text x="200" y="90" font-size="11" fill="'+R+'">回転だけ残る<\/text>';
+   cap="等大逆向きの2力＝偶力。純粋な回転を生む(角形線のトルク)。";}
+ else if(kind==="mf"){function u(x,lab,cy2){return toothS(x,20,true)+cx_(x,cy2,B)+'<text x="'+x+'" y="140" font-size="8.5" fill="#000" text-anchor="middle">'+lab+'<\/text>';}
+   inner=u(52,"≈0 傾斜",20+52)+u(126,"≈7 根尖",20+82)+u(200,"≈10 歯体",20+30)+u(266,"≈12 根",20+6);
+   cap="M/F比↑で回転中心(青×)が根尖→歯体(∞)→切縁へ移り、動きが変わる。";}
+ else if(kind==="tipping"){function u(x,lab,m){var s=toothS(x,25,false);if(m==="tip"){s+=fArrow(x-16,33,x-30,33,"#8b97a2",2)+fArrow(x+6,95,x+18,95,"#8b97a2",2);}else if(m==="body"){s+=fArrow(x-16,33,x-30,33,"#8b97a2",2)+fArrow(x-16,95,x-30,95,"#8b97a2",2);}else{s+=fArrow(x+2,95,x-12,95,"#8b97a2",2);}return s+'<text x="'+x+'" y="140" font-size="9" fill="#000" text-anchor="middle">'+lab+'<\/text>';}
+   inner=u(70,"傾斜","tip")+u(150,"歯体移動","body")+u(230,"根移動","root");
+   cap="傾斜(歯冠と根が逆へ)／歯体移動(平行)／根移動の3タイプ。";}
+ else if(kind==="forcecouple"){inner=toothS(70,25,true,true)+fArrow(48,45,20,45,R,3.2)+'<text x="52" y="120" font-size="10" text-anchor="middle" fill="#8b97a2">歯冠の1本力<\/text>'+
+   '<text x="145" y="70" font-size="22" fill="#000">=<\/text>'+
+   toothS(225,25,true)+fArrow(203,77,175,77,R,3.2)+marc(225,77,26,R,true)+'<text x="225" y="120" font-size="10" text-anchor="middle" fill="#8b97a2">CResの力＋カップル<\/text>';
+   cap="作用点を抵抗中心へ移すと『力＋カップル』に等価変換できる。";}
+ else if(kind==="headgear"){inner=toothS(180,30,true)+dl(60,82,300,82)+fArrow(230,82,120,82,B,3.2)+'<text x="150" y="72" font-size="10" fill="'+B+'">外力の作用線<\/text>'+
+   '<text x="55" y="130" font-size="9.5" fill="#8b97a2">作用線がCRes(橙)を通れば歯体的に遠心へ動く<\/text>';
+   cap="ヘッドギアは作用線が大臼歯の抵抗中心のどこを通るかで動きが決まる。";}
+ else if(kind==="intrusion"){inner='<rect x="45" y="70" width="80" height="24" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><text x="85" y="86" font-size="10" text-anchor="middle">前歯<\/text>'+fArrow(85,68,85,34,R,3.4)+'<text x="92" y="46" font-size="10" fill="'+R+'">圧下力<\/text>'+
+   '<rect x="205" y="70" width="55" height="24" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><text x="232" y="86" font-size="10" text-anchor="middle">臼歯<\/text>'+fArrow(232,96,232,124,B,3.2)+marc(232,82,22,B,true)+'<text x="200" y="138" font-size="9.5" fill="'+B+'">挺出＋後方傾斜(反作用)<\/text>'+
+   '<path d="M85 74 C140 52,180 52,232 74" fill="none" stroke="#8b97a2" stroke-width="1.6"/>';
+   cap="圧下アーチ(1カップル系)。前歯の圧下に対し臼歯へ挺出＋傾斜が返る。";}
+ else if(kind==="extrusion"){inner=toothS(90,20,false)+fArrow(90,110,90,74,R,3.2)+'<text x="100" y="96" font-size="10" fill="'+R+'">臼歯挺出<\/text>'+
+   '<path d="M180 40 L260 40 L260 110" fill="none" stroke="#8b97a2" stroke-width="2.4"/>'+marc(220,70,34,B,true)+'<text x="150" y="130" font-size="10" fill="'+B+'">下顎が後下方へ回転→咬合が開く<\/text>';
+   cap="臼歯挺出で咬合高径が上がり、下顎が後下方回転してオーバーバイト減少。";}
+ else if(kind==="cres"){inner=toothS(110,25,true,true)+'<text x="150" y="30" font-size="11" fill="'+O+'">抵抗中心 CRes<\/text><text x="150" y="46" font-size="9" fill="#8b97a2">歯槽骨頂から根長の1/3〜0.4根尖側<\/text>'+
+   cx_(110,95,B)+'<text x="150" y="98" font-size="11" fill="'+B+'">回転中心 CRot<\/text><text x="150" y="114" font-size="9" fill="#8b97a2">力(M/F)で動かせる可変の点<\/text>';
+   cap="CRes(橙)は歯の形態で決まる固定点、CRot(青)は力で操れる点。";}
+ else if(kind==="anchorage"){inner='<rect x="30" y="60" width="34" height="26" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><text x="47" y="77" font-size="9" text-anchor="middle">動く歯<\/text>'+fArrow(64,73,110,73,R,3)+fArrow(150,73,120,73,B,2.6)+
+   '<rect x="150" y="58" width="120" height="30" rx="6" fill="#dfe6ec" stroke="#8b97a2" stroke-width="1.4"/><text x="210" y="77" font-size="10" text-anchor="middle">固定源（連結＋TAD）<\/text>'+
+   '<text x="30" y="110" font-size="9.5" fill="#8b97a2">作用(赤)は小さな単位を動かし、反作用(青)は大きな固定源が受け止める＝差動固定<\/text>';
+   cap="作用側と反作用側で“動きにくさ”に差をつけるのが差動固定。";}
+ else if(kind==="stress"){inner='<line x1="45" y1="125" x2="45" y2="25" stroke="#8b97a2" stroke-width="1.5"/><line x1="45" y1="125" x2="280" y2="125" stroke="#8b97a2" stroke-width="1.5"/>'+
+   '<text x="10" y="35" font-size="9" fill="#8b97a2">応力<\/text><text x="250" y="138" font-size="9" fill="#8b97a2">ひずみ<\/text>'+
+   '<line x1="45" y1="125" x2="160" y2="55" stroke="'+R+'" stroke-width="3"/><path d="M160 55 Q220 40,270 48" fill="none" stroke="'+B+'" stroke-width="3"/><circle cx="160" cy="55" r="4.5" fill="'+O+'"/>'+
+   '<text x="100" y="100" font-size="9" fill="'+R+'">弾性域 σ=Eε<\/text><text x="120" y="42" font-size="9" fill="'+O+'">降伏点<\/text><text x="185" y="72" font-size="9" fill="'+B+'">塑性域<\/text>';
+   cap="弾性域では応力=E×ひずみ。降伏点を超えると永久変形が残る。";}
+ else if(kind==="determinate"){inner='<rect x="35" y="70" width="46" height="26" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><rect x="31" y="70" width="7" height="26" rx="2" fill="#42525f"/><line x1="81" y1="83" x2="130" y2="83" stroke="#000" stroke-width="2.4"/><circle cx="130" cy="83" r="5" fill="none" stroke="'+R+'" stroke-width="2.2"/>'+
+   '<text x="30" y="112" font-size="9" fill="#1c7a3e">1カップル=静定(予測◎)<\/text>'+
+   '<rect x="180" y="70" width="34" height="26" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><rect x="176" y="70" width="7" height="26" rx="2" fill="#42525f"/><rect x="250" y="70" width="34" height="26" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><rect x="284" y="70" width="7" height="26" rx="2" fill="#42525f"/><line x1="214" y1="83" x2="250" y2="83" stroke="#000" stroke-width="2.4"/>'+
+   '<text x="182" y="112" font-size="9" fill="'+R+'">2カップル=不静定(予測△)<\/text>';
+   cap="片端点接触の1カップル系は力系が確定。両端固定の2カップル系は読みにくい。";}
+ else if(kind==="geometries"){inner='<rect x="55" y="72" width="30" height="24" rx="4" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4" transform="rotate(-18 70 84)"/><rect x="215" y="72" width="30" height="24" rx="4" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4" transform="rotate(18 230 84)"/>'+
+   '<path d="M70 78 C120 60,180 60,230 78" fill="none" stroke="'+B+'" stroke-width="2.6"/>'+marc(70,84,22,R,false)+marc(230,84,22,R,true)+
+   '<text x="40" y="120" font-size="9.5" fill="#8b97a2">2ブラケットの相対角度で両端のモーメント・垂直力が決まる(6分類)<\/text>';
+   cap="隣接ブラケットの相対角度で力系が決まる（Burstoneの6幾何）。";}
+ else if(kind==="tad"){inner='<rect x="40" y="30" width="220" height="20" fill="#f0ead6" stroke="#cbb78a"/><line x1="40" y1="30" x2="40" y2="50" stroke="#cbb78a"/>'+
+   '<path d="M150 30 L150 60 M144 34 L156 34 M144 40 L156 40 M144 46 L156 46" stroke="#8E8E93" stroke-width="2"/><circle cx="150" cy="30" r="4" fill="#8E8E93"/>'+
+   '<rect x="70" y="95" width="120" height="24" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><text x="130" y="111" font-size="10" text-anchor="middle">歯列<\/text>'+
+   fArrow(150,60,130,95,R,3)+'<text x="165" y="80" font-size="10" fill="'+R+'">力の起点<\/text>'+
+   '<text x="40" y="140" font-size="9" fill="#8b97a2">骨に固定源＝絶対固定。作用線が抵抗中心を外れれば傾斜が付随<\/text>';
+   cap="ミニスクリューは骨に固定源を置き、歯列に頼らない力の起点を作る。";}
+ else if(kind==="friction"){inner='<rect x="60" y="70" width="180" height="10" rx="3" fill="#cdd6de"/><text x="245" y="79" font-size="9" fill="#8b97a2">線<\/text>'+
+   '<rect x="130" y="58" width="40" height="34" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><text x="150" y="52" font-size="9" text-anchor="middle" fill="#8b97a2">歯<\/text>'+
+   fArrow(170,75,235,75,R,3.2)+'<text x="188" y="68" font-size="9" fill="'+R+'">加えた力<\/text>'+
+   fArrow(130,88,95,88,B,2.6)+'<text x="60" y="104" font-size="9" fill="'+B+'">抵抗(摩擦＋binding)<\/text>'+
+   '<text x="60" y="122" font-size="10" fill="#000">伝わる力 ＝ 加えた力 − 抵抗<\/text>';
+   cap="スライディングでは伝わる力＝加えた力−抵抗。角度でbindingが急増。";}
+ else if(kind==="wire"){function circ(cx,r,lab){return '<circle cx="'+cx+'" cy="70" r="'+r+'" fill="#dbe4ec" stroke="#8b97a2" stroke-width="1.5"/><text x="'+cx+'" y="115" font-size="9" text-anchor="middle" fill="#8b97a2">'+lab+'<\/text>';}
+   inner=circ(80,10,"細い")+circ(200,15,"太い")+'<text x="150" y="40" font-size="10" text-anchor="middle" fill="#000">剛性 ∝ 直径⁴<\/text>'+'<text x="60" y="132" font-size="9" fill="#8b97a2" text-anchor="start">直径が1.5倍で剛性は約5倍。細く/長くするほど力はやわらかい。<\/text>';
+   cap="曲げ剛性は丸線で直径の4乗、長さの3乗で効く。";}
+ else if(kind==="equil"){inner='<rect x="40" y="60" width="70" height="26" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><text x="75" y="77" font-size="10" text-anchor="middle">前歯<\/text>'+fArrow(75,58,75,26,R,3.4)+'<text x="82" y="40" font-size="10" fill="'+R+'">圧下(作用)<\/text>'+'<rect x="200" y="60" width="55" height="26" rx="5" fill="#e7ecf1" stroke="#8b97a2" stroke-width="1.4"/><text x="227" y="77" font-size="10" text-anchor="middle">臼歯<\/text>'+fArrow(227,88,227,120,B,3.4)+'<text x="198" y="135" font-size="10" fill="'+B+'">挺出(反作用)<\/text>'+'<path d="M75 68 C130 40,175 40,227 68" fill="none" stroke="'+B+'" stroke-width="1.6" stroke-dasharray="4 3"/>';cap="歯にかけた力(赤)に等しい反作用(青)が固定源へ必ず返る＝つり合い。";}
+ else{ /* loaddeflection */ inner='<line x1="45" y1="125" x2="45" y2="25" stroke="#8b97a2" stroke-width="1.5"/><line x1="45" y1="125" x2="280" y2="125" stroke="#8b97a2" stroke-width="1.5"/>'+
+   '<text x="12" y="35" font-size="9" fill="#8b97a2">力<\/text><text x="235" y="138" font-size="9" fill="#8b97a2">たわみ<\/text>'+
+   '<line x1="45" y1="125" x2="180" y2="40" stroke="'+R+'" stroke-width="3"/><text x="150" y="52" font-size="9" fill="'+R+'">高剛性(SS/太)<\/text>'+
+   '<line x1="45" y1="125" x2="270" y2="85" stroke="'+B+'" stroke-width="3"/><text x="195" y="102" font-size="9" fill="'+B+'">低剛性(NiTi/細)<\/text>';
+   cap="荷重‐たわみ率(傾き)が低いほど、弱く一定の力を長く出せる。";}
+ return '<div class="fig"><svg viewBox="'+vb+'">'+inner+'<\/svg><cap>図：'+cap+'（教科書の図の複製ではなく概念の独自作図）<\/cap><\/div>';
+}
+
+
+/* ============ 状態 ============ */
+var LEVEL_STEP=100;
+var RANKS=[[0,"見習い"],[80,"レジデント"],[180,"力系オペレーター"],[320,"M/Fマイスター"],[500,"バイオメカニクス・マスター"]];
+function rankName(p){var r=RANKS[0][1];for(var i=0;i<RANKS.length;i++)if(p>=RANKS[i][0])r=RANKS[i][1];return r;}
+function levelOf(p){return Math.floor(p/LEVEL_STEP)+1;}
+
+var others=[
+ {nick:"ミナト",pts:428,color:"#FF9500"},
+ {nick:"さくら先生",pts:372,color:"#FF2D55"},
+ {nick:"Dr.タカハシ",pts:356,color:"#5856D6"},
+ {nick:"ゆうこD",pts:210,color:"#34C759"},
+ {nick:"けんろう",pts:145,color:"#00C7BE"}
+];
+
+var S={
+  user:null,           // {nick, pts, read:{}, qdone:{}, perfect:{}, physRead:{}, streak, dailyDone, color}
+  tab:"home",
+  seg:"overview",
+  curCh:1,
+  quiz:{i:0,picked:null,correct:0,done:false,earned:0},
+  daily:{picked:null},
+  settings:{notify:true, sound:true}
+};
+function dailyQ(){ // 固定の“今日の一問”
+  return {ch:2, q:CH[1].quiz[1]};
+}
+
+/* ============ 汎用 ============ */
+var $=function(id){return document.getElementById(id);};
+function partColor(n){var p=PARTS.filter(function(x){return x.ch.indexOf(n)>=0;})[0];return p?p.color:"#8E8E93";}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+/* ---- 端末内保存（localStorage）と日付管理 ---- */
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+var SKEY="forcelab_state_v1";
+function saveState(){ try{ if(S.user) localStorage.setItem(SKEY,JSON.stringify({user:S.user,settings:S.settings})); }catch(e){} }
+function loadState(){ try{ var r=localStorage.getItem(SKEY); if(r){ var d=JSON.parse(r); if(d&&d.user){ S.user=d.user; if(d.settings)S.settings=d.settings; return true; } } }catch(e){} return false; }
+function dailyDone(){ return !!(S.user&&S.user.dailyDate===todayStr()); }
+function markStudyDay(){ if(!S.user)return; var t=todayStr(); if(S.user.lastDay!==t){ if(S.user.lastDay){ var diff=Math.round((new Date(t)-new Date(S.user.lastDay))/86400000); S.user.streak=(diff===1)?((S.user.streak||0)+1):1; } else { S.user.streak=1; } S.user.lastDay=t; } }
+var _tt;
+function toast(msg){var t=$("toast");t.innerHTML=msg;t.classList.add("show");clearTimeout(_tt);_tt=setTimeout(function(){t.classList.remove("show");},1600);}
+function readCount(){return S.user?Object.keys(S.user.read).filter(function(k){return S.user.read[k];}).length:0;}
+function award(pts,label){ if(!S.user)return; S.user.pts+=pts; toast('<b>＋'+pts+'pt</b> '+esc(label)); saveState(); }
+function myRankInfo(){
+  var all=others.concat([{nick:S.user.nick,pts:S.user.pts,me:true,color:S.user.color}]).sort(function(a,b){return b.pts-a.pts;});
+  var pos=0;for(var i=0;i<all.length;i++)if(all[i].me)pos=i+1;
+  return {all:all,pos:pos};
+}
+
+/* ============ 画面描画 ============ */
+function screenHTML(tab){
+  if(tab==="home") return homeHTML();
+  if(tab==="chapters") return chaptersHTML();
+  if(tab==="physics") return physicsHTML();
+  if(tab==="rank") return rankHTML();
+  if(tab==="me") return meHTML();
+  return "";
+}
+
+function homeHTML(){
+  var u=S.user, lv=levelOf(u.pts), prev=(lv-1)*LEVEL_STEP, next=lv*LEVEL_STEP;
+  var pc=Math.max(5,(u.pts-prev)/(next-prev)*100);
+  var ri=myRankInfo();
+  var rc=readCount(), total=CH.length;
+  // daily
+  var dq=dailyQ(), dqq=dq.q, dp=S.daily.picked;
+  var dailyBlock;
+  if(dailyDone() && dp===null){
+    dailyBlock='<div class="daily-tag"><span class="chip" style="background:rgba(255,149,0,.15);color:#c76b00">今日の一問</span><span style="color:var(--green);font-weight:600;font-size:14px">解答済み ✓</span></div><p style="font-size:14px;color:var(--sub2);margin:0">また明日、＋8pt を狙いましょう。</p>';
+  }else{
+    var opts=dqq.ch.map(function(c,i){var cls="opt";if(dp!==null){if(i===dqq.a)cls+=" correct";else if(i===dp)cls+=" wrong";else cls+=" dim";}
+      return '<button class="'+cls+'" '+(dp!==null?"disabled":"")+' data-daily="'+i+'"><span class="ok-k">'+"ABCDE"[i]+'</span>'+esc(c)+'</button>';}).join("");
+    var res=dp!==null?'<div class="explain '+(dp===dqq.a?"ok":"no")+'"><b>'+(dp===dqq.a?"正解！ ＋8pt":"不正解")+'</b>'+esc(dqq.ex)+'</div>':'';
+    dailyBlock='<div class="daily-tag"><span class="chip" style="background:rgba(255,149,0,.15);color:#c76b00">今日の一問 ＋8pt</span><span style="font-size:12px;color:var(--sub2)">第'+dq.ch+'章より</span></div><div class="q-text">'+esc(dqq.q)+'</div>'+opts+res;
+  }
+
+  var body='';
+  body+='<div class="hero-card"><div class="hero-deco">'+icon("bolt",120)+'</div>'+
+    '<div class="lvl">Lv.'+lv+' ・ '+esc(rankName(u.pts))+'</div>'+
+    '<div class="pts">'+u.pts+'<span style="font-size:18px;font-weight:600"> pt</span></div>'+
+    '<div class="rank">ランキング '+ri.pos+' / '+ri.all.length+' 位</div>'+
+    '<div class="hero-bar"><i style="width:'+pc+'%"></i></div>'+
+    '<div class="hero-next">次のレベルまで '+(next-u.pts)+' pt</div></div>';
+
+  body+='<div class="stat-row">'+
+    '<div class="stat"><div class="sv" style="color:var(--orange)">'+icon("flame",22)+u.streak+'</div><div class="sl">連続学習日数</div></div>'+
+    '<div class="stat"><div class="sv">'+rc+'<span style="font-size:14px;color:var(--sub2)">/'+total+'</span></div><div class="sl">履修した章</div></div>'+
+    '</div>';
+
+  // daily card
+  body+='<div class="card">'+dailyBlock+'</div>';
+
+  // continue / empty
+  if(rc===0){
+    body+='<div class="card"><div class="empty" style="padding:26px 10px">'+
+      '<div class="ec">'+icon("book",34)+'</div><h3>さあ、始めましょう</h3>'+
+      '<p>まだ履修した章がありません。<br>第1章から力の世界へ。</p>'+
+      '<button class="btn btn-filled" data-open="1" style="width:auto;padding:12px 26px">第1章を開く</button></div></div>';
+  }else{
+    var nextCh=CH.find(function(c){return !S.user.read[c.n];})||CH[CH.length-1];
+    body+='<div class="section-hd">つづきから</div><div class="list"><div class="cell" data-open="'+nextCh.n+'">'+
+      '<div class="c-icon" style="background:'+nextCh.color+'">'+'<span style="color:#fff;font-weight:700;font-size:13px">'+nextCh.n+'</span></div>'+
+      '<div class="c-body"><div class="c-title">'+esc(nextCh.jp)+'</div><div class="c-sub">'+(S.user.read[nextCh.n]?"復習する":"未履修")+'</div></div>'+chev()+'</div></div>';
+  }
+
+  return '<div class="scroll" data-title="ホーム"><div class="large-title">ホーム</div>'+
+    '<div class="large-sub">'+esc(u.nick)+' さん、今日も1歩ずつ。</div>'+body+'<div style="height:20px"></div></div>';
+}
+
+function chListHTML(q){
+  if(!q){ return PARTS.map(function(pt){
+    var cells=pt.ch.map(function(n){ var c=CH.find(function(x){return x.n===n;}); var read=S.user.read[n], sc=S.user.qdone[n];
+      var sub=c.en+(read?" ・ 読了":(sc?(" ・ 演習"+Math.round(sc/c.quiz.length*100)+"%"):""));
+      var right=read?('<span style="color:var(--green)">'+icon("check",18)+'</span>'):"";
+      return '<div class="cell" data-open="'+n+'"><div class="c-icon" style="background:'+pt.color+'"><span style="color:#fff;font-weight:700;font-size:13px">'+n+'</span></div><div class="c-body"><div class="c-title">'+esc(c.jp)+'</div><div class="c-sub">'+esc(sub)+'</div></div><div class="c-right">'+right+chev()+'</div></div>';
+    }).join(""); return '<div class="section-hd">'+esc(pt.jp)+'</div><div class="list">'+cells+'</div>'; }).join(""); }
+  var flat=CH.filter(function(c){return c.jp.indexOf(q)>=0||c.en.toLowerCase().indexOf(q.toLowerCase())>=0;});
+  if(!flat.length) return '<div class="list"><div class="cell"><div class="c-body"><div class="c-sub">該当する章がありません</div></div></div></div>';
+  return '<div class="list">'+flat.map(function(c){var read=S.user.read[c.n];
+    return '<div class="cell" data-open="'+c.n+'"><div class="c-icon" style="background:'+partColor(c.n)+'"><span style="color:#fff;font-weight:700;font-size:13px">'+c.n+'</span></div><div class="c-body"><div class="c-title">'+esc(c.jp)+'</div><div class="c-sub">'+esc(c.en)+'</div></div><div class="c-right">'+(read?('<span style="color:var(--green)">'+icon("check",18)+'</span>'):"")+chev()+'</div></div>';}).join("")+'</div>';
+}
+function chaptersHTML(){
+  return '<div class="scroll" data-title="章"><div class="large-title">章</div>'+
+    '<div class="searchbar"><span style="color:var(--gray)">'+icon("search",18)+'</span><input id="chSearch" placeholder="章を検索（例：M/F・圧下・摩擦）"></div>'+
+    '<div id="chList">'+chListHTML("")+'</div>'+
+    '<div class="footnote">全21章・4部構成（第I〜IV部）。どの章からでも自由に開けます。</div><div style="height:20px"></div></div>';
+}
+
+function physicsHTML(){
+  var order=["基礎","力系の設計","応用・発展（難しいところ）"];
+  var groups=order.map(function(sec){
+    var items=PHYS.filter(function(p){return p.sec===sec;});
+    if(!items.length) return "";
+    var cells=items.map(function(p){
+      var done=S.user.physRead[p.id];
+      return '<div class="cell" data-phys="'+p.id+'">'+
+        '<div class="c-icon" style="background:'+(done?'var(--green)':'var(--blue)')+'">'+(done?'<span style="color:#fff">'+icon("check",17)+'</span>':'<span style="color:#fff">'+icon("atom",18)+'</span>')+'</div>'+
+        '<div class="c-body"><div class="c-title">'+esc(p.t)+'</div><div class="c-sub">'+(done?'理解済み ＋6pt':'タップで解説と図')+'</div></div>'+chev()+'</div>';
+    }).join("");
+    return '<div class="section-hd">'+esc(sec)+'</div><div class="list">'+cells+'</div>';
+  }).join("");
+  var doneN=PHYS.filter(function(p){return S.user.physRead[p.id];}).length;
+  return '<div class="scroll" data-title="物理"><div class="large-title">物理</div>'+
+    '<div class="large-sub">基礎から応用・発展まで、'+PHYS.length+'トピック。臨床の言葉で。</div>'+
+    '<div class="card" style="padding:13px 18px;display:flex;align-items:center;justify-content:space-between"><span style="font-size:14px;font-weight:600">理解の進捗</span><span style="font-size:14px;color:var(--sub2)"><b style="color:var(--blue);font-size:17px">'+doneN+'</b> / '+PHYS.length+' 完了</span></div>'+
+    groups+
+    '<div class="footnote">図はすべて概念を独自作図した模式図です（教科書の図の複製ではありません）。各トピックをタップすると解説と図が下から開きます。</div>'+
+    '<div style="height:20px"></div></div>';
+}
+
+function rankHTML(){
+  var ri=myRankInfo();
+  var rows=ri.all.map(function(u,i){
+    var med=i<3?'<span class="med">'+["🥇","🥈","🥉"][i]+'</span>':(i+1);
+    var initial=u.nick.slice(0,1);
+    return '<div class="cell'+(u.me?" me-cell":"")+'">'+
+      '<div class="lb-rank">'+med+'</div>'+
+      '<div class="avatar" style="background:'+(u.color||'#8E8E93')+'">'+esc(initial)+'</div>'+
+      '<div class="c-body"><div class="c-title">'+esc(u.nick)+(u.me?' <span class="chip" style="background:rgba(0,122,255,.14);color:var(--blue)">あなた</span>':'')+'</div>'+
+      '<div class="c-sub">Lv.'+levelOf(u.pts)+' ・ '+esc(rankName(u.pts))+'</div></div>'+
+      '<div style="text-align:right"><div style="font-size:19px;font-weight:800;color:var(--blue);letter-spacing:-0.5px">'+u.pts+'</div><div style="font-size:11px;color:var(--sub2)">pt</div></div></div>';
+  }).join("");
+  return '<div class="scroll" data-title="ランキング"><div class="large-title">ランキング</div>'+
+    '<div class="large-sub">同じ端末のプレイヤーでポイントを競う。</div>'+
+    '<div class="card" style="padding:14px 18px"><div style="font-size:13px;font-weight:600;margin-bottom:3px">ポイントの貯め方</div><div style="font-size:12px;color:var(--sub2);line-height:1.6">章読了 +15 ／ 演習 +10/問 ／ 満点 +20 ／ 物理理解 +6 ／ 今日の一問 +8</div></div>'+
+    '<div class="list">'+rows+'</div><div style="height:20px"></div></div>';
+}
+
+function meHTML(){
+  var u=S.user,lv=levelOf(u.pts);
+  var badges=[
+    {i:"🎯",n:"はじめの一歩",got:readCount()>=1},
+    {i:"📘",n:"3章履修",got:readCount()>=3},
+    {i:"🔥",n:"連続学習",got:u.streak>=1},
+    {i:"💯",n:"満点獲得",got:Object.keys(u.perfect).length>=1},
+    {i:"⚛️",n:"物理理解",got:Object.keys(u.physRead).length>=1},
+    {i:"🏆",n:"第I部制覇",got:readCount()>=6}
+  ].map(function(b){return '<div class="badge'+(b.got?" got":"")+'"><div class="bi">'+(b.got?b.i:"🔒")+'</div><div class="bn">'+b.n+'</div></div>';}).join("");
+  return '<div class="scroll" data-title="マイページ"><div class="large-title">マイページ</div>'+
+    '<div class="card" style="display:flex;align-items:center;gap:14px">'+
+      '<div class="avatar" style="width:56px;height:56px;font-size:22px;background:'+u.color+'">'+esc(u.nick.slice(0,1))+'</div>'+
+      '<div><div style="font-size:20px;font-weight:700">'+esc(u.nick)+'</div><div style="font-size:14px;color:var(--sub2)">Lv.'+lv+' ・ '+esc(rankName(u.pts))+' ・ '+u.pts+'pt</div></div></div>'+
+    '<div class="section-hd">バッジ</div><div class="card"><div class="badges">'+badges+'</div></div>'+
+    '<div class="section-hd">設定</div><div class="list">'+
+      '<div class="cell"><div class="c-body"><div class="c-title">学習リマインダー</div></div><div class="sw'+(S.settings.notify?" on":"")+'" data-sw="notify"></div></div>'+
+      '<div class="cell"><div class="c-body"><div class="c-title">効果音</div></div><div class="sw'+(S.settings.sound?" on":"")+'" data-sw="sound"></div></div>'+
+    '</div>'+
+    '<div class="list" style="margin-top:22px">'+
+      '<div class="cell" data-action="switch"><div class="c-body"><div class="c-title" style="color:var(--blue)">プレイヤーを切り替え</div></div></div>'+
+      '<div class="cell" data-action="reset"><div class="c-body"><div class="c-title" style="color:var(--red)">学習記録をリセット</div></div></div>'+
+    '</div>'+
+    '<div class="footnote">記録は端末内メモリのみで管理されます（保存されません）。</div>'+
+    '<div style="height:20px"></div></div>';
+}
+
+/* ============ 章詳細（push） ============ */
+function overviewInner(c){
+  return '<div class="prose">'+c.ov.map(function(p){return '<p>'+esc(p)+'</p>';}).join("")+'</div>'+
+    (c.fig||[]).map(function(f){return diagram(f);}).join("")+
+    '<div class="section-hd">臨床でどう使うか</div><div class="list">'+
+    c.clinical.map(function(cl){return '<div class="cell" style="align-items:flex-start;padding-top:12px;padding-bottom:12px"><div style="color:'+partColor(c.n)+';padding-top:1px">'+icon("target",18)+'</div><div class="c-body"><div style="font-size:14px;line-height:1.55">'+esc(cl)+'</div></div></div>';}).join("")+'</div>'+
+    '<div style="padding:16px">'+
+    '<button class="btn '+(S.user.read[c.n]?"btn-green":"btn-filled")+'" data-read="'+c.n+'">'+(S.user.read[c.n]?"読了済み ✓":"この章を読み終えた（＋15pt）")+'</button>'+
+    '<button class="btn btn-tinted" style="margin-top:10px" data-seg="quiz">5択演習に進む</button></div>';
+}
+function chapterDetailHTML(){
+  var c=CH.find(function(x){return x.n===S.curCh;});
+  var body=(S.seg==="overview")?overviewInner(c):quizHTML(c);
+  return '<div class="large-title">第'+c.n+'章</div><div class="large-sub">'+esc(c.jp)+'</div>'+
+    '<div class="seg"><button class="'+(S.seg==="overview"?"on":"")+'" data-seg="overview">概要・臨床</button><button class="'+(S.seg==="quiz"?"on":"")+'" data-seg="quiz">5択演習</button></div>'+
+    '<div id="detailBody">'+body+'</div><div style="height:24px"></div>';
+}
+
+function quizHTML(c){
+  var Q=S.quiz;
+  if(Q.done){
+    var rate=Math.round(Q.correct/c.quiz.length*100);
+    return '<div style="padding:8px 20px 20px;text-align:center">'+
+      '<div style="font-size:44px;font-weight:800;color:'+(rate>=80?'var(--green)':'var(--orange)')+';letter-spacing:-1px">'+rate+'%</div>'+
+      '<div style="font-size:15px;color:var(--sub2);margin-bottom:10px">'+Q.correct+' / '+c.quiz.length+' 問正解</div>'+
+      (Q.earned>0?'<div class="chip" style="background:rgba(255,149,0,.15);color:#c76b00;font-size:15px;padding:8px 16px;margin-bottom:16px">＋'+Q.earned+'pt 獲得！</div>':'<div style="font-size:13px;color:var(--sub2);margin-bottom:16px">新規獲得ポイントはありません</div>')+
+      '<div style="height:8px"></div>'+
+      '<button class="btn btn-filled" data-quiz="restart">もう一度</button>'+
+      '<button class="btn btn-plain" data-seg="overview" style="margin-top:6px">概要に戻る</button></div>';
+  }
+  var q=c.quiz[Q.i],dp=Q.picked;
+  var opts=q.ch.map(function(ch,i){var cls="opt";if(dp!==null){if(i===q.a)cls+=" correct";else if(i===dp)cls+=" wrong";else cls+=" dim";}
+    return '<button class="'+cls+'" '+(dp!==null?"disabled":"")+' data-choice="'+i+'"><span class="ok-k">'+"ABCDE"[i]+'</span>'+esc(ch)+'</button>';}).join("");
+  var explain=dp!==null?'<div class="explain '+(dp===q.a?"ok":"no")+'"><b>'+(dp===q.a?"正解":"不正解")+'</b>'+esc(q.ex)+'</div>'+
+    '<div style="padding:12px 0 0"><button class="btn btn-filled" data-quiz="next">'+(Q.i+1<c.quiz.length?"次の問題":"結果を見る")+'</button></div>':'';
+  return '<div style="padding:0 20px 20px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span style="font-size:13px;color:var(--sub2);font-weight:600">Q'+(Q.i+1)+' / '+c.quiz.length+'</span>'+
+    (Q.correct>=2?'<span style="font-size:13px;font-weight:700;color:var(--orange)">🔥 '+Q.correct+' コンボ</span>':'')+'</div>'+
+    '<div class="q-text">'+esc(q.q)+'</div>'+opts+explain+'</div>';
+}
+
+/* ============ ナビ・遷移 ============ */
+function setNav(){
+  var nl=$("navLeft"),nr=$("navRight"),nc=$("navCompact");
+  if(pushOpen){
+    var c=CH.find(function(x){return x.n===S.curCh;});
+    nl.innerHTML='<button data-back>‹ 章</button>';nr.innerHTML='';nc.textContent='第'+c.n+'章';
+  }else{
+    nl.innerHTML='';nr.innerHTML='';
+    var titles={home:"ホーム",chapters:"章",physics:"物理",rank:"ランキング",me:"マイページ"};
+    nc.textContent=titles[S.tab]||'';
+  }
+}
+function renderTab(){
+  var el=$("tabscreen");
+  el.innerHTML=screenHTML(S.tab);
+  // tabbar
+  var tabs=[["home","ホーム","house"],["chapters","章","book"],["physics","物理","atom"],["rank","ランキング","trophy"],["me","マイページ","person"]];
+  $("tabbar").innerHTML=tabs.map(function(t){return '<button class="tab'+(S.tab===t[0]?" on":"")+'" data-tab="'+t[0]+'">'+icon(t[2],26)+'<span class="tl">'+t[1]+'</span></button>';}).join("");
+  // scroll -> shrink title
+  var sc=el.querySelector(".scroll");
+  if(sc){ sc.addEventListener("scroll",function(){ $("navbar").classList.toggle("scrolled",sc.scrollTop>8); }); }
+  $("navbar").classList.remove("scrolled");
+  setNav();
+}
+
+var pushOpen=false;
+function openChapter(n){
+  S.curCh=n;S.seg="overview";S.quiz={i:0,picked:null,correct:0,done:false,earned:0};
+  $("pushScroll").innerHTML=chapterDetailHTML();
+  var psc=$("pushScroll");
+  psc.scrollTop=0;
+  psc.onscroll=function(){ $("navbar").classList.toggle("scrolled",psc.scrollTop>8); };
+  $("push").classList.add("open");pushOpen=true;$("navbar").classList.remove("scrolled");setNav();
+}
+function closeChapter(){ $("push").classList.remove("open");pushOpen=false;setNav();renderTab(); }
+function refreshDetail(){ $("pushScroll").innerHTML=chapterDetailHTML(); }
+function refreshDetailBody(){ var db=$("detailBody"); if(db) db.innerHTML=(S.seg==="overview")?overviewInner(CH.find(function(x){return x.n===S.curCh;})):quizHTML(CH.find(function(x){return x.n===S.curCh;})); }
+
+/* ============ シート（物理） ============ */
+function openPhysics(id){
+  var p=PHYS.find(function(x){return x.id===id;});
+  $("sheetTitle").textContent=p.t;
+  $("sheetBody").innerHTML='<div class="prose" style="padding:6px 20px 4px"><p>'+esc(p.d)+'</p></div>'+diagram(p.fig)+
+    '<div style="padding:6px 16px 10px"><button class="btn '+(S.user.physRead[id]?'btn-green':'btn-filled')+'" data-physread="'+id+'">'+(S.user.physRead[id]?'理解済み ✓':'理解した（＋6pt）')+'</button></div>';
+  $("sheetLayer").classList.add("open");
+}
+function closeSheet(){ $("sheetLayer").classList.remove("open"); }
+
+/* ============ アラート / アクションシート ============ */
+function showAlert(title,msg,btns){
+  var b=btns.map(function(x){return '<button class="'+(x.style||'')+'" data-alert="'+x.id+'">'+esc(x.label)+'</button>';}).join("");
+  $("modalContent").className="alert";
+  $("modalContent").innerHTML='<div class="alert-body"><h4>'+esc(title)+'</h4>'+(msg?'<p>'+esc(msg)+'</p>':'')+'</div><div class="alert-btns">'+b+'</div>';
+  $("modalLayer").className="modal-layer open";
+}
+function showActionSheet(title,btns){
+  var b=btns.map(function(x){return '<button class="as-btn '+(x.style||'')+'" data-action-btn="'+x.id+'">'+esc(x.label)+'</button>';}).join("");
+  $("modalContent").className="actionsheet";
+  $("modalContent").innerHTML='<div class="as-group">'+(title?'<div class="as-title">'+esc(title)+'</div>':'')+b+'</div><button class="as-cancel" data-action-btn="cancel">キャンセル</button>';
+  $("modalLayer").className="modal-layer action open";
+}
+function closeModal(){ $("modalLayer").classList.remove("open"); }
+
+/* ============ アクション ============ */
+function markRead(n){
+  if(!S.user.read[n]){ S.user.read[n]=true; markStudyDay(); award(15,"第"+n+"章 読了"); }
+  refreshDetailBody();
+}
+function markPhys(id){
+  if(!S.user.physRead[id]){ S.user.physRead[id]=true; markStudyDay(); award(6,"物理を理解"); }
+  openPhysics(id);
+}
+function chooseDaily(i){
+  if(S.daily.picked!==null||dailyDone()) return;
+  S.daily.picked=i;var dq=dailyQ();
+  S.user.dailyDate=todayStr();
+  markStudyDay();
+  if(i===dq.q.a) award(8,"今日の一問 正解！"); else saveState();
+  renderTab();
+}
+function chooseQuiz(i){
+  var Q=S.quiz;if(Q.picked!==null)return;
+  var c=CH.find(function(x){return x.n===S.curCh;});
+  Q.picked=i;
+  if(i===c.quiz[Q.i].a)Q.correct++;
+  refreshDetailBody();
+}
+function quizNext(){
+  var c=CH.find(function(x){return x.n===S.curCh;}),Q=S.quiz;
+  if(Q.i+1<c.quiz.length){Q.i++;Q.picked=null;}
+  else{
+    Q.done=true;
+    var before=S.user.pts;
+    var prevBest=S.user.qdone[c.n]||0;
+    markStudyDay();
+    if(Q.correct>prevBest){ award((Q.correct-prevBest)*10,"演習 新規正解"); S.user.qdone[c.n]=Q.correct; }
+    if(Q.correct===c.quiz.length && !S.user.perfect[c.n]){ S.user.perfect[c.n]=true; award(20,"満点ボーナス！"); }
+    Q.earned=S.user.pts-before;
+    saveState();
+  }
+  refreshDetail();
+  var psc=$("pushScroll");psc.onscroll=function(){$("navbar").classList.toggle("scrolled",psc.scrollTop>8);};
+}
+function quizRestart(){ S.quiz={i:0,picked:null,correct:0,done:false,earned:0};refreshDetail();
+  var psc=$("pushScroll");psc.onscroll=function(){$("navbar").classList.toggle("scrolled",psc.scrollTop>8);}; }
+
+function startApp(){
+  var v=($("nickField").value||"").trim().slice(0,12);
+  if(!v){ $("nickField").style.border="1.5px solid var(--red)"; return; }
+  var colors=["#007AFF","#FF9500","#34C759","#AF52DE","#FF2D55"];
+  S.user={nick:v,pts:0,read:{},qdone:{},perfect:{},physRead:{},streak:0,lastDay:null,dailyDate:null,color:colors[Math.floor(Math.random()*colors.length)]};
+  markStudyDay(); saveState();
+  $("onboard").classList.add("hide");
+  S.tab="home";renderTab();
+  setTimeout(function(){toast("ようこそ、"+esc(v)+" さん！");},250);
+}
+
+/* ============ イベント ============ */
+document.addEventListener("click",function(e){
+  var t=e.target;
+  var el;
+  if((el=t.closest("[data-tab]"))){ if(pushOpen)closeChapter(); S.tab=el.getAttribute("data-tab"); renderTab(); return; }
+  if((el=t.closest("[data-open]"))){ openChapter(parseInt(el.getAttribute("data-open"),10)); return; }
+  if(t.closest("[data-back]")){ closeChapter(); return; }
+  if((el=t.closest("[data-seg]"))){ var g=el.getAttribute("data-seg"); if(g==="quiz")S.quiz={i:0,picked:null,correct:0,done:false,earned:0}; S.seg=(g==="quiz"?"quiz":"overview"); refreshDetail(); var p=$("pushScroll");p.onscroll=function(){$("navbar").classList.toggle("scrolled",p.scrollTop>8);}; return; }
+  if((el=t.closest("[data-choice]"))){ chooseQuiz(parseInt(el.getAttribute("data-choice"),10)); return; }
+  if((el=t.closest("[data-quiz]"))){ var a=el.getAttribute("data-quiz"); if(a==="next")quizNext(); else quizRestart(); return; }
+  if((el=t.closest("[data-read]"))){ markRead(parseInt(el.getAttribute("data-read"),10)); return; }
+  if((el=t.closest("[data-daily]"))){ chooseDaily(parseInt(el.getAttribute("data-daily"),10)); return; }
+  if((el=t.closest("[data-phys]"))){ openPhysics(el.getAttribute("data-phys")); return; }
+  if((el=t.closest("[data-physread]"))){ markPhys(el.getAttribute("data-physread")); return; }
+  if(t.closest("[data-close-sheet]")){ closeSheet(); return; }
+  if((el=t.closest("[data-sw]"))){ var k=el.getAttribute("data-sw"); S.settings[k]=!S.settings[k]; el.classList.toggle("on"); saveState(); return; }
+  if((el=t.closest("[data-action]"))){
+    var act=el.getAttribute("data-action");
+    if(act==="reset"){ showAlert("記録をリセット","このプレイヤーの学習記録とポイントを消去します。",[{id:"cancel",label:"キャンセル"},{id:"reset",label:"リセット",style:"destructive bold"}]); }
+    else if(act==="switch"){ showActionSheet("新しいプレイヤーで始めますか？ 現在の学習記録は消去され、登録し直します。",[{id:"new",label:"新しいプレイヤーで始める",style:"destructive"}]); }
+    return;
+  }
+  if((el=t.closest("[data-alert]"))){
+    var id=el.getAttribute("data-alert"); closeModal();
+    if(id==="reset"){ var nk=S.user.nick,cl=S.user.color; S.user={nick:nk,pts:0,read:{},qdone:{},perfect:{},physRead:{},streak:0,lastDay:null,dailyDate:null,color:cl}; S.daily={picked:null}; markStudyDay(); saveState(); renderTab(); toast("記録をリセットしました"); }
+    return;
+  }
+  if((el=t.closest("[data-action-btn]"))){
+    var id2=el.getAttribute("data-action-btn"); closeModal();
+    if(id2==="new"){ try{localStorage.removeItem(SKEY);}catch(e){} S.user=null; S.daily={picked:null}; $("nickField").value=""; $("onboard").classList.remove("hide"); }
+    return;
+  }
+  if(t.id==="modalDim"){ closeModal(); return; }
+});
+$("startBtn").addEventListener("click",startApp);
+$("nickField").addEventListener("keydown",function(e){ if(e.key==="Enter")startApp(); e.target.style.border="none"; });
+document.addEventListener("input",function(e){
+  if(e.target.id==="chSearch"){ $("chList").innerHTML=chListHTML(e.target.value.trim()); }
+});
+
+/* 起動：保存済みなら復元、なければ登録画面 */
+if(loadState()){
+  markStudyDay(); saveState();
+  $("onboard").classList.add("hide");
+  S.tab="home"; renderTab();
+}else{
+  $("nickField").focus();
+}
+/* サービスワーカー登録（オフライン & ホーム画面アプリ用） */
+if(typeof navigator!=='undefined' && 'serviceWorker' in navigator){
+  window.addEventListener('load',function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); });
+}
+
+</script>
+</body>
+</html>
